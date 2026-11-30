@@ -42,7 +42,10 @@ public final class PWMediaRepository {
     // MARK: - 写入
 
     /// 在后台读取相册，回到主线程交付结果。
-    public func fetchItems(filter: PWMediaFilter, completion: @escaping ([PWMediaItem]) -> Void) {
+    /// - Parameter album: 只读这个相册；传 nil 表示「全部」，读整个照片库。
+    public func fetchItems(filter: PWMediaFilter,
+                           album: PWAlbum? = nil,
+                           completion: @escaping ([PWMediaItem]) -> Void) {
         fetchGeneration += 1
         let generation = fetchGeneration
         let normalizedFilter = filter.normalized()
@@ -51,7 +54,13 @@ public final class PWMediaRepository {
             guard let self else { return }
 
             let options = Self.makeFetchOptions(for: normalizedFilter)
-            let result = PHAsset.fetchAssets(with: options)
+            // 「全部」走全库查询，指定相册时只在这个 collection 里查；筛选条件两边都生效
+            let result: PHFetchResult<PHAsset>
+            if let collection = album?.collection {
+                result = PHAsset.fetchAssets(in: collection, options: options)
+            } else {
+                result = PHAsset.fetchAssets(with: options)
+            }
 
             // 提前 reserveCapacity，1 万张照片能少几次数组扩容
             var newItems: [PWMediaItem] = []

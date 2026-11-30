@@ -11,6 +11,7 @@
 | 相册权限 | 完整授权、有限授权、拒绝、受限四种状态都有对应界面 |
 | 网格 | 每行默认 4 列（`Configuration.columnsPerRow` 可改），iPhone 竖屏就是设定值；iPad / Mac 宽窗口自动补列，保证单元格不小于 100pt |
 | 单元格 | 创建时间、磁盘占用；视频显示时长，Live Photo 有 LIVE 角标。格子越窄信息越精简：3 列带年份，4–5 列省年份，6 列以上只留月日并隐藏时长角标 |
+| 相册 | 点顶部标题弹出相册菜单：「全部」+ 系统智能相册 + 用户自建相册，带各自数量，默认「全部」；选中后立即切换数据源 |
 | 筛选 | 类型（全部 / 图片 / 视频）+ 时间段 + 文件大小区间，可叠加 |
 | 排序 | 日期 / 大小 / 视频时长，各支持正序倒序 |
 | 多选 | 点选 + 横向滑动连选，滑到列表边缘自动滚动，反向滑回可取消 |
@@ -93,6 +94,16 @@ pod 'PWMediaPicker', :git => 'https://github.com/Panway/PWMediaPicker.git'
 <string>需要访问相册，用于浏览并选择照片和视频。</string>
 ```
 
+还有一个跟本地化有关的坑：`PHAssetCollection.localizedTitle` 跟随的是**宿主 App 声明支持的语言**，不是系统语言。宿主工程只声明英文时（Xcode 新建工程的默认状态），中文系统上拿到的仍然是 `Favorites` / `Videos`。本库在中文环境下对系统智能相册内置了中文名（`PWAlbumService.smartAlbumChineseTitles`），不会出现中英混排；如果希望用户自建相册的排序也按中文习惯走，在宿主 Info.plist 补一条：
+
+```xml
+<key>CFBundleLocalizations</key>
+<array>
+    <string>zh-Hans</string>
+    <string>en</string>
+</array>
+```
+
 ## 用法
 
 ```swift
@@ -130,6 +141,20 @@ picker.onCancel = {
 - `init` 里把 `modalPresentationStyle` 设成了 `.fullScreen`，避免直接 present 时在 iOS 13+ 退化成带圆角的卡片；宿主想改成 `.pageSheet` 可以在 present 前覆盖。
 - 设了 `hidesBottomBarWhenPushed = true`，push 进带 tab bar 的容器时底部 tab bar 不会压住已选栏。
 - 宿主如果自己把导航栏 `setNavigationBarHidden(true)` 藏了，选择器也会自动切到自带工具条，不会出现「没有按钮可以点」的情况。
+
+### 相册切换
+
+点顶部标题（系统导航栏的标题，或直接 present 时自带工具条的标题）会弹出相册菜单：
+
+- 第一项「全部」= 整个照片库，默认选中；
+- 后面依次是系统智能相册（最近项目、收藏、视频、自拍……）和用户自建相册，按名称排序，每项右侧带该相册的图片 + 视频数量；
+- 隐藏相册、空相册不会出现在列表里；
+- 选中后立即按新范围重新拉数据、回到列表顶部，标题变成「相册名 (数量)」；切回「全部」就是全库；
+- 相册内容变化会跟着系统相册变化通知自动刷新数量。
+
+相册和类型 / 时间段 / 大小筛选是**叠加**关系：先限定相册，再在相册内筛选，标题会显示成「最近项目 · 视频 (12)」。
+
+系统智能相册名在中文环境下走库内置的中文表（最近项目 / 个人收藏 / 视频 / 自拍 / 截屏 / 实况照片 / 景深效果 / 延时摄影 / 慢动作 / 连拍快照 / 动图 / 长曝光 / 电影效果 / 录屏……），不依赖宿主是否配置了中文本地化；用户自建相册仍用用户输入的原始名称。
 
 `columnsPerRow` 的规则：
 
@@ -178,10 +203,12 @@ configuration.initialFilter = filter
 │   │   ├── PWMediaItem.swift               轻量模型，不持有原图
 │   │   ├── PWMediaFilter.swift             筛选条件 + 规范化 + 大小匹配
 │   │   ├── PWMediaSort.swift               排序条件 + 纯函数排序
+│   │   ├── PWAlbum.swift                   相册选项（「全部」+ 真实相册）
 │   │   └── PWSelectionStore.swift          选中状态，列表页与预览页共用
 │   ├── Service/
 │   │   ├── PWPhotoAuthorizationManager.swift   相册权限四态
 │   │   ├── PWMediaRepository.swift             fetch + 内存过滤排序
+│   │   ├── PWAlbumService.swift                读相册列表与各自数量
 │   │   └── PWFileSizeProvider.swift            大小读取、缓存、后台批量统计
 │   ├── Support/
 │   │   ├── PWMediaFormatters.swift         时间 / 大小 / 时长格式化
@@ -202,6 +229,7 @@ configuration.initialFilter = filter
 │       ├── PWMediaPickerViewController.swift   主页面，串起整条流水线
 │       ├── PWMediaPickerCell.swift             网格单元格
 │       ├── PWMediaPickerTopBar.swift           没有导航栏时的自带顶部工具条
+│       ├── PWAlbumTitleButton.swift            顶部相册标题按钮（点开相册菜单）
 │       ├── PWFilterViewController.swift        底部筛选面板
 │       ├── PWSelectionBarView.swift            底部已选栏
 │       ├── PWStatusOverlayView.swift           空状态 / 权限提示页

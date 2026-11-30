@@ -97,6 +97,13 @@ public final class PWMediaPickerViewController: UIViewController {
     private var sortBarButtonItem: UIBarButtonItem?
     private var filterBarButtonItem: UIBarButtonItem?
 
+    /// 顶部标题：既是标题也是相册入口，点一下弹出「全部 + 各相册」菜单。
+    private let albumTitleButton = PWAlbumTitleButton()
+    /// 相册列表，第一个固定是「全部」。没加载完时只有这一项。
+    private var albums: [PWAlbum] = [.all(count: 0)]
+    /// 当前选中的相册，默认「全部」。
+    private var selectedAlbum: PWAlbum = .all(count: 0)
+
     /// 没有导航栏时（直接 present，或宿主把导航栏藏了）用这个条兜底，见 `PWMediaPickerTopBar`。
     private let ownTopBar = PWMediaPickerTopBar()
     /// 两套顶部约束，同一时刻只激活一套：有导航栏走安全区，没导航栏走自带顶栏的下沿。
@@ -139,7 +146,8 @@ public final class PWMediaPickerViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         navigationItem.largeTitleDisplayMode = .never
-        title = "\(filter.type.navigationTitle) (0)"
+        // 首屏标题先按「全部」，等相册列表和第一页数据回来后再由 updateNavigationTitle 刷新
+        title = "全部 (0)"
 
         setupNavigationItems()
         setupLayout()
@@ -226,6 +234,13 @@ public final class PWMediaPickerViewController: UIViewController {
         ownTopBar.onFilter = { [weak self] in self?.filterTapped() }
         ownTopBar.updateSortMenu(makeSortMenu())
         ownTopBar.setTitle(title ?? "")
+
+        // 标题换成按钮：点一下弹出相册菜单，系统导航栏和自带顶栏都是这个按钮
+        navigationItem.titleView = albumTitleButton
+        albumTitleButton.setAlbumTitle(title ?? "")
+        // 导航栏留给标题的宽度有限，超过就截断，别把两侧按钮挤走
+        albumTitleButton.widthAnchor.constraint(lessThanOrEqualToConstant: 220).isActive = true
+        updateAlbumMenu()
     }
 
     private func setupLayout() {
@@ -466,11 +481,13 @@ public final class PWMediaPickerViewController: UIViewController {
             collectionView.isHidden = false
             selectionBar.isHidden = false
             limitedBanner.isHidden = level != .limited
+            loadAlbums()
             reloadAll()
 
         case .denied, .restricted:
             limitedBanner.isHidden = true
             progressRow.isHidden = true
+            resetAlbums()
             showPermissionOverlay(denied: true)
 
         case .notDetermined:
@@ -526,7 +543,7 @@ public final class PWMediaPickerViewController: UIViewController {
         isSizeStatisticsRunning = false
         setLoading(true)
 
-        repository.fetchItems(filter: filter) { [weak self] _ in
+        repository.fetchItems(filter: filter, album: selectedAlbum) { [weak self] _ in
             guard let self else { return }
             self.setLoading(false)
             // 先启动大小统计再刷新列表，避免大小筛选时先闪一下"空结果"
@@ -953,9 +970,78 @@ public final class PWMediaPickerViewController: UIViewController {
     }
 
     private func updateNavigationTitle() {
-        title = "\(filter.type.navigationTitle) (\(visibleIDs.count))"
-        // 有导航栏时 title 直接显示在导航栏上，没有导航栏就得自己同步给自带顶栏
-        ownTopBar.setTitle(title ?? "")
+        // 相册名在前；类型筛选生效时补个后缀，例如「最近项目 · 视频 (12)」
+        let typeSuffix = filter.type == .all ? "" : " · \(filter.type.title)"
+        let text = "\(selectedAlbum.title)\(typeSuffix) (\(visibleIDs.count))"
+        title = text
+        // 系统导航栏用 titleView，没有导航栏时用自带顶栏，两边都要同步
+        albumTitleButton.setAlbumTitle(text)
+        ownTopBar.setTitle(text)
+    }
+
+    // MARK: - 相册
+
+    /// 读相册列表。数量统计在后台做，回来后再建菜单。
+    private func loadAlbums() {
+        PWAlbumService.fetchAlbums { [weak self] albums in
+            guard let self, !albums.isEmpty else { return }
+            self.albums = albums
+            if self.syncSelectedAlbum() {
+                // 之前选的相册被删了，退回了「全部」，数据得按新范围重拉
+                self.reloadAll()
+            }
+            self.updateAlbumMenu()
+            self.updateNavigationTitle()
+        }
+    }
+
+    /// 列表刷新后按 id 重新对上选中项；找不到就退回「全部」。
+    /// - Returns: 是否发生了「选中相册消失」的降级，调用方据此决定要不要重拉数据。
+    @discardableResult
+    private func syncSelectedAlbum() -> Bool {
+        if let updated = albums.first(where: { $0.id == selectedAlbum.id }) {
+            selectedAlbum = updated
+            return false
+        }
+        selectedAlbum = albums[0]
+        return true
+    }
+
+    /// 没权限时菜单收回成只有「全部」，不展示读不到的相册。
+    private func resetAlbums() {
+        albums = [.all(count: 0)]
+        selectedAlbum = albums[0]
+        updateAlbumMenu()
+        updateNavigationTitle()
+    }
+
+    private func updateAlbumMenu() {
+        let menu = makeAlbumMenu()
+        albumTitleButton.updateMenu(menu)
+        ownTopBar.updateAlbumMenu(menu)
+    }
+
+    private func makeAlbumMenu() -> UIMenu {
+        let actions = albums.map { album in
+            UIAction(title: album.title,
+                     subtitle: "\(album.count)",
+                     state: album.id == selectedAlbum.id ? .on : .off) { [weak self] _ in
+                self?.selectAlbum(album)
+            }
+        }
+        return UIMenu(title: "相册", children: actions)
+    }
+
+    private func selectAlbum(_ album: PWAlbum) {
+        guard album.id != selectedAlbum.id else { return }
+
+        selectedAlbum = album
+        updateAlbumMenu()
+        updateNavigationTitle()
+        // 换相册相当于换数据源，先回到顶部，别停在上一批照片的滚动位置
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top),
+                                        animated: false)
+        reloadAll()
     }
 
     private func updateEmptyState() {
@@ -987,7 +1073,10 @@ public final class PWMediaPickerViewController: UIViewController {
     private func scheduleReloadAfterLibraryChange() {
         reloadWorkItem?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
-            self?.reloadAll()
+            guard let self else { return }
+            // 相册的增删、数量变化也在这条通知里，顺手刷一下菜单
+            self.loadAlbums()
+            self.reloadAll()
         }
         reloadWorkItem = workItem
         // 相册变化经常一次来好几条通知，防抖 0.3 秒只处理最后一次

@@ -199,11 +199,12 @@
 				};
 			};
 			buildConfigurationList = 3B58EE4530BD6958004AD57D /* Build configuration list for PBXProject "MediaPickerDemo" */;
-			developmentRegion = en;
+			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hans",
 			);
 			mainGroup = 3B58EE4130BD6958004AD57D;
 			minimizedProjectReferenceProxies = 1;

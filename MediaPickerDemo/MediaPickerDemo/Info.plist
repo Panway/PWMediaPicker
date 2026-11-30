@@ -4,6 +4,13 @@
 <dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>需要访问相册，用于浏览并选择要使用的照片和视频。所有操作都在本机完成。</string>
+	<!-- 声明支持的语言。不声明的话 iOS 只把 App 当英文应用，
+	     系统智能相册名（PHAssetCollection.localizedTitle）就会一直是 Favorites / Videos。 -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>en</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

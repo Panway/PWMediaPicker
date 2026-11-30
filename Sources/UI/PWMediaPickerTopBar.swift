@@ -16,7 +16,8 @@ final class PWMediaPickerTopBar: UIView {
     var onFilter: (() -> Void)?
 
     private let cancelButton = UIButton(type: .system)
-    private let titleLabel = UILabel()
+    /// 标题做成了按钮：点一下弹出相册菜单，和系统「照片」的顶部一样。
+    private let titleButton = PWAlbumTitleButton()
     private let sortButton = UIButton(type: .system)
     private let filterButton = UIButton(type: .system)
     private let separatorView = UIView()
@@ -35,8 +36,12 @@ final class PWMediaPickerTopBar: UIView {
     // MARK: - 外部调用
 
     func setTitle(_ text: String) {
-        titleLabel.text = text
-        titleLabel.accessibilityLabel = text
+        titleButton.setAlbumTitle(text)
+    }
+
+    /// 相册菜单。传 nil 表示还没加载完，先让标题点不动。
+    func updateAlbumMenu(_ menu: UIMenu?) {
+        titleButton.updateMenu(menu)
     }
 
     /// 排序菜单是静态的，改完排序要重新生成再传进来，打勾状态才会跟着变。
@@ -68,12 +73,7 @@ final class PWMediaPickerTopBar: UIView {
         cancelButton.accessibilityLabel = "取消"
         cancelButton.addTarget(self, action: #selector(cancelTapped), for: .touchUpInside)
 
-        titleLabel.font = UIFont.preferredFont(forTextStyle: .headline)
-        titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textAlignment = .center
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        titleLabel.accessibilityTraits = .header
+        titleButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         sortButton.setImage(UIImage(systemName: "arrow.up.arrow.down.circle"), for: .normal)
         sortButton.accessibilityLabel = "排序"
@@ -84,7 +84,7 @@ final class PWMediaPickerTopBar: UIView {
 
         separatorView.backgroundColor = .separator
 
-        for subview in [cancelButton, titleLabel, sortButton, filterButton, separatorView] {
+        for subview in [cancelButton, titleButton, sortButton, filterButton, separatorView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             addSubview(subview)
         }
@@ -105,10 +105,10 @@ final class PWMediaPickerTopBar: UIView {
             sortButton.heightAnchor.constraint(equalTo: heightAnchor),
 
             // 标题夹在两侧按钮之间，空间不够先截标题，不去挤按钮
-            titleLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
-            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: cancelButton.trailingAnchor, constant: 8),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: sortButton.leadingAnchor, constant: -8),
+            titleButton.centerXAnchor.constraint(equalTo: centerXAnchor),
+            titleButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleButton.leadingAnchor.constraint(greaterThanOrEqualTo: cancelButton.trailingAnchor, constant: 8),
+            titleButton.trailingAnchor.constraint(lessThanOrEqualTo: sortButton.leadingAnchor, constant: -8),
 
             separatorView.leadingAnchor.constraint(equalTo: leadingAnchor),
             separatorView.trailingAnchor.constraint(equalTo: trailingAnchor),
