@@ -1,14 +1,17 @@
 import UIKit
 
-/// 底部已选栏：左边数量 + 总大小，右边"完成"。
+/// 底部已选栏：左边"预览"，中间数量 + 总大小，右边"完成"。
 final class SelectionBarView: UIView {
     var onDone: (() -> Void)?
+    /// 点"预览"，只预览已选项。
+    var onPreview: (() -> Void)?
 
     private let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
     private let separator = UIView()
     private let countLabel = UILabel()
     private let detailLabel = UILabel()
     private let doneButton = UIButton(type: .system)
+    private let previewButton = UIButton(type: .system)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -33,6 +36,8 @@ final class SelectionBarView: UIView {
             detailLabel.text = detail
         }
         doneButton.isEnabled = count > 0
+        // 没选东西时没有可预览的内容
+        previewButton.isEnabled = count > 0
     }
 
     private func setupViews() {
@@ -72,6 +77,18 @@ final class SelectionBarView: UIView {
         doneButton.translatesAutoresizingMaskIntoConstraints = false
         doneButton.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
 
+        // 预览按钮用文字样式，视觉上比"完成"弱一级，避免抢主操作
+        var previewConfiguration = UIButton.Configuration.plain()
+        previewConfiguration.title = "预览"
+        previewConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 6, bottom: 9, trailing: 6)
+        previewButton.configuration = previewConfiguration
+        previewButton.isEnabled = false
+        previewButton.translatesAutoresizingMaskIntoConstraints = false
+        previewButton.addTarget(self, action: #selector(previewTapped), for: .touchUpInside)
+        previewButton.setContentHuggingPriority(.required, for: .horizontal)
+        previewButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        addSubview(previewButton)
         addSubview(textStack)
         addSubview(doneButton)
 
@@ -86,7 +103,10 @@ final class SelectionBarView: UIView {
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             separator.heightAnchor.constraint(equalToConstant: 0.5),
 
-            textStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            previewButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            previewButton.centerYAnchor.constraint(equalTo: doneButton.centerYAnchor),
+
+            textStack.leadingAnchor.constraint(equalTo: previewButton.trailingAnchor, constant: 8),
             textStack.centerYAnchor.constraint(equalTo: doneButton.centerYAnchor),
             textStack.trailingAnchor.constraint(lessThanOrEqualTo: doneButton.leadingAnchor, constant: -12),
 
@@ -98,5 +118,9 @@ final class SelectionBarView: UIView {
 
     @objc private func doneTapped() {
         onDone?()
+    }
+
+    @objc private func previewTapped() {
+        onPreview?()
     }
 }

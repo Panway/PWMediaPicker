@@ -131,6 +131,136 @@ check(quick10to100.min == tenMB && quick10to100.max == hundredMB, "10–100 MB �
 check(MediaSizeQuickRange.under10MB.bounds().min == nil, "< 10 MB 无下限")
 check(MediaSizeQuickRange.over100MB.bounds().max == nil, "> 100 MB 无上限")
 
+// MARK: - SelectionStore
+
+/// 记录回调参数，用来验证通知发得对不对。
+final class StoreSpy: SelectionStoreObserver {
+    var calls: [(changed: Set<String>, orderChanged: Bool)] = []
+    func selectionDidChange(changedIDs: Set<String>, orderChanged: Bool) {
+        calls.append((changedIDs, orderChanged))
+    }
+}
+
+print("== SelectionStore：选中与取消 ==")
+let store = SelectionStore()
+let spy = StoreSpy()
+store.addObserver(spy)
+
+check(store.count == 0 && store.isEmpty, "初始为空")
+check(store.toggle("a") == .selected, "toggle 未选项返回 selected")
+check(store.isSelected("a") && store.count == 1, "选中后状态正确")
+check(store.order(of: "a") == 1, "第一项序号为 1")
+check(spy.calls.count == 1 && spy.calls[0].changed == ["a"] && spy.calls[0].orderChanged == false,
+      "追加选中：通知参数正确且 orderChanged 为 false")
+
+check(store.toggle("a") == .deselected, "再 toggle 返回 deselected")
+check(!store.isSelected("a") && store.count == 0, "取消后状态正确")
+check(spy.calls.count == 2 && spy.calls[1].orderChanged == true, "取消选中：orderChanged 为 true")
+
+print("== SelectionStore：顺序 ==")
+let ordered = SelectionStore()
+_ = ordered.toggle("x")
+_ = ordered.toggle("y")
+_ = ordered.toggle("z")
+check(ordered.selectedIDs == ["x", "y", "z"], "按选择顺序保存")
+check(ordered.order(of: "y") == 2, "中间项序号为 2")
+_ = ordered.set("y", selected: false)
+check(ordered.selectedIDs == ["x", "z"], "取消中间项后列表正确")
+check(ordered.order(of: "z") == 2, "后面的项序号前移")
+
+print("== SelectionStore：上限 ==")
+let limited = SelectionStore()
+limited.maxSelectionCount = 2
+check(limited.toggle("a") == .selected, "第 1 项可以选")
+check(limited.toggle("b") == .selected, "第 2 项可以选")
+check(limited.toggle("c") == .rejectedLimit, "第 3 项被上限拦下")
+check(limited.count == 2 && !limited.isSelected("c"), "超限后状态没变")
+check(limited.toggle("a") == .deselected, "已选中的仍可取消")
+check(limited.toggle("c") == .selected, "取消一个后又能选了")
+
+print("== SelectionStore：批量移除 ==")
+let removable = SelectionStore()
+for id in ["a", "b", "c", "d"] { _ = removable.toggle(id) }
+removable.remove(ids: ["b", "d"])
+check(removable.selectedIDs == ["a", "c"], "移除后剩下正确的项")
+check(removable.order(of: "c") == 2, "移除后序号重排")
+removable.remove(ids: ["not-exist"])
+check(removable.count == 2, "移除不存在的 id 不影响结果")
+removable.removeAll()
+check(removable.isEmpty, "removeAll 清空")
+
+print("== SelectionStore：重复设置幂等 ==")
+let idempotent = SelectionStore()
+_ = idempotent.set("a", selected: true)
+let callsBefore = spy.calls.count
+let anotherSpy = StoreSpy()
+idempotent.addObserver(anotherSpy)
+_ = idempotent.set("a", selected: true)
+check(anotherSpy.calls.isEmpty, "重复选中同一项不发通知")
+check(idempotent.count == 1, "重复选中不改变数量")
+_ = callsBefore
+
+// MARK: - PreviewMath
+
+print("== 预览：页码计算 ==")
+check(PreviewMath.pageIndex(contentOffsetX: 0, pageWidth: 400, itemCount: 10) == 0, "偏移 0 是第 1 页")
+check(PreviewMath.pageIndex(contentOffsetX: 400, pageWidth: 400, itemCount: 10) == 1, "整页偏移是第 2 页")
+check(PreviewMath.pageIndex(contentOffsetX: 190, pageWidth: 400, itemCount: 10) == 0, "不到半页算原页")
+check(PreviewMath.pageIndex(contentOffsetX: 210, pageWidth: 400, itemCount: 10) == 1, "超过半页算下一页")
+check(PreviewMath.pageIndex(contentOffsetX: 9999, pageWidth: 400, itemCount: 10) == 9, "超出范围钳到最后一项")
+check(PreviewMath.pageIndex(contentOffsetX: -50, pageWidth: 400, itemCount: 10) == 0, "负偏移钳到第一项")
+check(PreviewMath.pageIndex(contentOffsetX: 0, pageWidth: 0, itemCount: 10) == 0, "宽度为 0 时不崩")
+check(PreviewMath.pageIndex(contentOffsetX: 0, pageWidth: 400, itemCount: 0) == 0, "没有数据时不崩")
+
+print("== 预览：旋转后索引钳制 ==")
+check(PreviewMath.clampedIndex(3, itemCount: 10) == 3, "正常索引不变")
+check(PreviewMath.clampedIndex(99, itemCount: 10) == 9, "超界钳到最后")
+check(PreviewMath.clampedIndex(-5, itemCount: 10) == 0, "负数钳到第一")
+check(PreviewMath.clampedIndex(0, itemCount: 0) == 0, "空数据返回 0")
+
+print("== 预览：数据更新后停在哪一项 ==")
+check(PreviewMath.indexAfterUpdate(previousID: "b", previousIndex: 1, newIDs: ["a", "b", "c"]) == 1,
+      "当前项还在，保持不动")
+check(PreviewMath.indexAfterUpdate(previousID: "b", previousIndex: 1, newIDs: ["a", "c", "d"]) == 1,
+      "当前项被删，后一项顶上来")
+check(PreviewMath.indexAfterUpdate(previousID: "d", previousIndex: 3, newIDs: ["a", "b"]) == 1,
+      "原位置超界，退到最后一项")
+check(PreviewMath.indexAfterUpdate(previousID: "a", previousIndex: 0, newIDs: []) == nil,
+      "数据空了返回 nil 表示关闭")
+check(PreviewMath.indexAfterUpdate(previousID: nil, previousIndex: 2, newIDs: ["a", "b", "c"]) == 2,
+      "没有旧 id 时按原索引")
+
+print("== 预览：aspect-fit 尺寸 ==")
+let wideFit = PreviewMath.aspectFitSize(imageSize: CGSize(width: 400, height: 200), in: CGSize(width: 300, height: 300))
+check(abs(wideFit.width - 300) < 0.01 && abs(wideFit.height - 150) < 0.01, "宽图按宽度撑满")
+let tallFit = PreviewMath.aspectFitSize(imageSize: CGSize(width: 200, height: 400), in: CGSize(width: 300, height: 300))
+check(abs(tallFit.width - 150) < 0.01 && abs(tallFit.height - 300) < 0.01, "高图按高度撑满")
+check(PreviewMath.aspectFitSize(imageSize: .zero, in: CGSize(width: 300, height: 300)) == .zero, "空尺寸返回 zero 不崩")
+
+print("== 预览：双击缩放倍率 ==")
+let squareFill = PreviewMath.fillScale(imageSize: CGSize(width: 400, height: 200), in: CGSize(width: 300, height: 300))
+check(abs(squareFill - 1.5) < 0.01, "fillScale 取长短边比例中的较大者")
+let target = PreviewMath.doubleTapZoomScale(imageSize: CGSize(width: 400, height: 200), in: CGSize(width: 300, height: 300), maximumZoomScale: 4)
+check(abs(target - 2.5) < 0.01, "fillScale 小于 2.5 时取 2.5")
+let capped = PreviewMath.doubleTapZoomScale(imageSize: CGSize(width: 100, height: 50), in: CGSize(width: 300, height: 300), maximumZoomScale: 4)
+check(capped <= 4, "不超过最大缩放")
+
+print("== 预览：双击缩放矩形不越界 ==")
+let zoomRect = PreviewMath.doubleTapZoomRect(tapPoint: CGPoint(x: 0, y: 0),
+                                             zoomScale: 2,
+                                             bounds: CGSize(width: 300, height: 300),
+                                             contentSize: CGSize(width: 300, height: 300))
+check(zoomRect.minX >= 0 && zoomRect.minY >= 0, "点击左上角不会滚出边界")
+check(zoomRect.maxX <= 300.01 && zoomRect.maxY <= 300.01, "矩形不超出内容")
+
+print("== 预览：高清目标尺寸 ==")
+let smallTarget = PreviewMath.highQualityTargetSize(pixelWidth: 1000, pixelHeight: 500)
+check(smallTarget == CGSize(width: 1000, height: 500), "小图不放大")
+let bigTarget = PreviewMath.highQualityTargetSize(pixelWidth: 8000, pixelHeight: 4000)
+check(abs(bigTarget.width - 4096) < 0.5 && abs(bigTarget.height - 2048) < 0.5, "大图最长边限制在 4096")
+let zeroTarget = PreviewMath.highQualityTargetSize(pixelWidth: 0, pixelHeight: 0)
+check(zeroTarget.width >= 1 && zeroTarget.height >= 1, "尺寸为 0 时兜底成 1，避免除零")
+
 print("")
 if failures == 0 {
     print("全部通过：\(checks) 项")

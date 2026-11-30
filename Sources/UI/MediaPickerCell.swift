@@ -3,8 +3,13 @@ import UIKit
 
 /// 网格里的一张缩略图卡片。
 /// 布局：左上角视频时长（仅视频），右上角选中圆圈/序号，底部渐变遮罩上两行小字（时间、大小）。
+///
+/// 点击分工：右上角圆圈只切换选中，其余区域由 collectionView 的 didSelectItemAt 接管，用来进预览。
 final class MediaPickerCell: UICollectionViewCell {
     static let reuseIdentifier = "MediaPickerCell"
+
+    /// 点右上角圆圈时回调，由控制器转给 SelectionStore。
+    var onToggleSelect: (() -> Void)?
 
     private let imageView = UIImageView()
     private let gradientView = GradientView()
@@ -16,9 +21,11 @@ final class MediaPickerCell: UICollectionViewCell {
     private let durationLabel = UILabel()
     private let liveBadge = UILabel()
 
-    private let selectionBadge = UIView()
+    private let selectionButton = SelectionHitButton(type: .custom)
     private let selectionIndexLabel = UILabel()
     private let selectedOverlay = UIView()
+    /// 供无障碍自定义操作读取当前状态
+    private var currentSelectionIndex: Int?
 
     /// 记录当前展示的 asset，异步回调回来时用它防止 cell 复用导致图片错位。
     private var representedAssetID: String?
@@ -59,19 +66,23 @@ final class MediaPickerCell: UICollectionViewCell {
 
     /// 只更新选中样式，不重新请求缩略图。滑动多选时每秒会调用很多次，必须够轻。
     func updateSelection(index: Int?) {
+        currentSelectionIndex = index
+
         if let index {
             selectedOverlay.isHidden = false
-            selectionBadge.backgroundColor = .systemBlue
-            selectionBadge.layer.borderWidth = 0
+            selectionButton.backgroundColor = .systemBlue
+            selectionButton.layer.borderWidth = 0
             selectionIndexLabel.isHidden = false
             selectionIndexLabel.text = "\(index)"
+            selectionButton.accessibilityLabel = "取消选中，第 \(index) 项"
             accessibilityValue = "已选中，第 \(index) 个"
         } else {
             selectedOverlay.isHidden = true
-            selectionBadge.backgroundColor = UIColor.black.withAlphaComponent(0.25)
-            selectionBadge.layer.borderWidth = 1.5
+            selectionButton.backgroundColor = UIColor.black.withAlphaComponent(0.25)
+            selectionButton.layer.borderWidth = 1.5
             selectionIndexLabel.isHidden = true
             selectionIndexLabel.text = nil
+            selectionButton.accessibilityLabel = "选中"
             accessibilityValue = nil
         }
     }
@@ -145,18 +156,22 @@ final class MediaPickerCell: UICollectionViewCell {
         liveBadge.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(liveBadge)
 
-        selectionBadge.layer.cornerRadius = 11
-        selectionBadge.layer.borderColor = UIColor.white.withAlphaComponent(0.95).cgColor
-        selectionBadge.layer.borderWidth = 1.5
-        selectionBadge.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(selectionBadge)
+        // 视觉上 22×22 的圆圈，热区靠 SelectionHitButton 向左下扩到 44×44
+        selectionButton.backgroundColor = UIColor.black.withAlphaComponent(0.25)
+        selectionButton.layer.cornerRadius = 11
+        selectionButton.layer.borderColor = UIColor.white.withAlphaComponent(0.95).cgColor
+        selectionButton.layer.borderWidth = 1.5
+        selectionButton.translatesAutoresizingMaskIntoConstraints = false
+        selectionButton.addTarget(self, action: #selector(selectionTapped), for: .touchUpInside)
+        contentView.addSubview(selectionButton)
 
         selectionIndexLabel.textColor = .white
         selectionIndexLabel.font = .systemFont(ofSize: 11, weight: .semibold)
         selectionIndexLabel.textAlignment = .center
         selectionIndexLabel.isHidden = true
+        selectionIndexLabel.isUserInteractionEnabled = false
         selectionIndexLabel.translatesAutoresizingMaskIntoConstraints = false
-        selectionBadge.addSubview(selectionIndexLabel)
+        selectionButton.addSubview(selectionIndexLabel)
 
         NSLayoutConstraint.activate([
             imageView.topAnchor.constraint(equalTo: contentView.topAnchor),
@@ -200,15 +215,15 @@ final class MediaPickerCell: UICollectionViewCell {
             liveBadge.widthAnchor.constraint(equalToConstant: 32),
             liveBadge.heightAnchor.constraint(equalToConstant: 15),
 
-            selectionBadge.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -5),
-            selectionBadge.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 5),
-            selectionBadge.widthAnchor.constraint(equalToConstant: 22),
-            selectionBadge.heightAnchor.constraint(equalToConstant: 22),
+            selectionButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -5),
+            selectionButton.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 5),
+            selectionButton.widthAnchor.constraint(equalToConstant: 22),
+            selectionButton.heightAnchor.constraint(equalToConstant: 22),
 
-            selectionIndexLabel.topAnchor.constraint(equalTo: selectionBadge.topAnchor),
-            selectionIndexLabel.leadingAnchor.constraint(equalTo: selectionBadge.leadingAnchor),
-            selectionIndexLabel.trailingAnchor.constraint(equalTo: selectionBadge.trailingAnchor),
-            selectionIndexLabel.bottomAnchor.constraint(equalTo: selectionBadge.bottomAnchor)
+            selectionIndexLabel.topAnchor.constraint(equalTo: selectionButton.topAnchor),
+            selectionIndexLabel.leadingAnchor.constraint(equalTo: selectionButton.leadingAnchor),
+            selectionIndexLabel.trailingAnchor.constraint(equalTo: selectionButton.trailingAnchor),
+            selectionIndexLabel.bottomAnchor.constraint(equalTo: selectionButton.bottomAnchor)
         ])
     }
 
@@ -221,6 +236,23 @@ final class MediaPickerCell: UICollectionViewCell {
         label.layer.shadowOpacity = 0.35
         label.layer.shadowOffset = CGSize(width: 0, height: 1)
         label.layer.shadowRadius = 1
+    }
+
+    @objc private func selectionTapped() {
+        onToggleSelect?()
+    }
+
+    /// cell 整体是一个可访问元素（双击等于进预览），VoiceOver 用户没法直接摸到那个圆圈，
+    /// 所以把"选中/取消选中"放进自定义操作里，用转子手势触发。
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            let title = currentSelectionIndex == nil ? "选中" : "取消选中"
+            return [UIAccessibilityCustomAction(name: title) { [weak self] _ in
+                self?.onToggleSelect?()
+                return true
+            }]
+        }
+        set { }
     }
 
     private func loadThumbnail(for asset: PHAsset, imageManager: PHImageManager, displayScale: CGFloat) {
@@ -247,6 +279,16 @@ final class MediaPickerCell: UICollectionViewCell {
             guard let self, let image, self.representedAssetID == asset.localIdentifier else { return }
             self.imageView.image = image
         }
+    }
+}
+
+/// 视觉只有 22×22，但热区向左、向下各扩 22pt，手指更容易点中。
+/// 不向上和向右扩，是为了不盖住相邻格子、也不压到底部的时间/大小文字。
+private final class SelectionHitButton: UIButton {
+    private let hitInset: CGFloat = 22
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.inset(by: UIEdgeInsets(top: 0, left: -hitInset, bottom: -hitInset, right: 0)).contains(point)
     }
 }
 

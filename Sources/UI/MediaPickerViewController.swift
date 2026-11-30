@@ -46,9 +46,20 @@ public final class MediaPickerViewController: UIViewController {
     private var accessLevel: PhotoAccessLevel = .notDetermined
 
     private let repository = MediaRepository()
-    private let selectionStore = MediaSelectionStore()
+    /// 选中状态的唯一来源，预览页会拿到同一个实例。
+    private let selectionStore = SelectionStore()
     private let imageManager = PHCachingImageManager()
     private let sizeProvider = FileSizeProvider.shared
+
+    /// 当前正在展示的预览页，相册变化时要推新数据给它。
+    private weak var previewController: MediaPreviewViewController?
+    /// 预览页关闭时停留在哪一项，回来要滚到那一格。
+    private var pendingPreviewFocusID: String?
+    /// 打开预览时用的模式，相册变化重建数据要按同样的规则来。
+    private var previewMode: PreviewContext.Mode = .all
+    /// 曾经见过、但已经不在当前筛选结果里的资源。
+    /// 用户改筛选条件后，之前选中的项会从 repository 消失，靠这个缓存还能查到它的 asset 和大小。
+    private var archivedItems: [String: MediaItem] = [:]
 
     private lazy var collectionView: UICollectionView = makeCollectionView()
     private var dataSource: UICollectionViewDiffableDataSource<Section, String>!
@@ -107,6 +118,11 @@ public final class MediaPickerViewController: UIViewController {
         setupDataSource()
         setupSwipeHandler()
         registerLibraryObserver()
+
+        // 上限统一交给 store 判定，列表和预览页走同一套规则
+        selectionStore.maxSelectionCount = configuration.maxSelectionCount
+        selectionStore.addObserver(self)
+        selectionBar.onPreview = { [weak self] in self?.openPreview(mode: .selectedOnly) }
         updateSelectionBar()
 
         NotificationCenter.default.addObserver(self,
@@ -120,6 +136,7 @@ public final class MediaPickerViewController: UIViewController {
     deinit {
         NotificationCenter.default.removeObserver(self)
         PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        selectionStore.removeObserver(self)
         sizeProvider.cancelBatchStatistics()
         reloadWorkItem?.cancel()
     }
@@ -140,6 +157,12 @@ public final class MediaPickerViewController: UIViewController {
             self?.lastGridWidth = 0
             self?.view.setNeedsLayout()
         }
+    }
+
+    public override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // 从预览回来时，把列表滚到刚才看的那一项
+        focusPendingPreviewItemIfNeeded()
     }
 
     // MARK: - 界面搭建
@@ -306,9 +329,13 @@ public final class MediaPickerViewController: UIViewController {
             guard let self, let item = self.repository.item(withID: id) else { return cell }
 
             cell.configure(item: item,
-                           selectionIndex: self.selectionStore.position(of: id),
+                           selectionIndex: self.selectionStore.order(of: id),
                            imageManager: self.imageManager,
                            displayScale: collectionView.traitCollection.displayScale)
+            // 点圆圈只切选中，不进预览
+            cell.onToggleSelect = { [weak self] in
+                self?.toggleSelection(id: id)
+            }
             if item.fileSize == nil {
                 self.requestSizeIfNeeded(for: item)
             }
@@ -449,6 +476,7 @@ public final class MediaPickerViewController: UIViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
 
         refreshVisibleSizeLabels()
+        pushDataToPreviewIfNeeded()
     }
 
     private func startSizeStatistics() {
@@ -471,7 +499,6 @@ public final class MediaPickerViewController: UIViewController {
             guard let self else { return }
 
             self.repository.applySizes(progress.sizes)
-            self.selectionStore.updateSizes(progress.sizes)
 
             if showsProgress {
                 self.progressView.progress = Float(progress.completed) / Float(max(progress.total, 1))
@@ -522,7 +549,6 @@ public final class MediaPickerViewController: UIViewController {
             guard let size else { return }
 
             self.repository.applySizes([id: size])
-            self.selectionStore.updateSizes([id: size])
             self.refreshVisibleSizeLabels()
             self.updateSelectionBar()
         }
@@ -530,7 +556,7 @@ public final class MediaPickerViewController: UIViewController {
 
     /// 相册里被删掉的资源要从已选列表里摘掉，否则"完成"会返回失效的 asset。
     private func validateSelection() {
-        let ids = selectionStore.ids
+        let ids = selectionStore.selectedIDs
         guard !ids.isEmpty else { return }
 
         let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
@@ -541,9 +567,8 @@ public final class MediaPickerViewController: UIViewController {
 
         let missing = Set(ids).subtracting(validIDs)
         if !missing.isEmpty {
+            // store 会自动发通知，列表样式和底部栏靠观察者刷新
             selectionStore.remove(ids: missing)
-            refreshVisibleSelectionStyles()
-            updateSelectionBar()
         }
     }
 
@@ -621,24 +646,14 @@ public final class MediaPickerViewController: UIViewController {
 
     // MARK: - 选择
 
-    private func canSelectMore() -> Bool {
-        configuration.maxSelectionCount == 0 || selectionStore.count < configuration.maxSelectionCount
-    }
-
     private func toggleSelection(id: String) {
-        guard let item = repository.item(withID: id) else { return }
-
-        if selectionStore.contains(id) {
-            selectionStore.deselect(id)
-        } else {
-            guard canSelectMore() else {
-                notifySelectionLimit()
-                return
-            }
-            selectionStore.select(item)
+        switch selectionStore.toggle(id) {
+        case .rejectedLimit:
+            notifySelectionLimit()
+        case .selected, .deselected:
+            // 状态变化会通过 SelectionStore 的通知广播给列表和预览页，这里不用手动刷新
+            break
         }
-        refreshVisibleSelectionStyles()
-        updateSelectionBar()
     }
 
     private func refreshVisibleSelectionStyles() {
@@ -646,24 +661,122 @@ public final class MediaPickerViewController: UIViewController {
             guard indexPath.item < visibleIDs.count,
                   let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell else { continue }
             let id = visibleIDs[indexPath.item]
-            cell.updateSelection(index: selectionStore.position(of: id))
+            cell.updateSelection(index: selectionStore.order(of: id))
         }
     }
 
     private func updateSelectionBar() {
-        let summary = selectionStore.summary()
-        selectionBar.update(count: summary.count,
-                            totalBytes: summary.totalBytes,
-                            unknownSizeCount: summary.unknownCount)
+        var totalBytes: Int64 = 0
+        var unknownCount = 0
+        for id in selectionStore.selectedIDs {
+            // 已选项可能被当前筛选排除，repository 查不到就退回大小缓存
+            if let size = repository.item(withID: id)?.fileSize ?? sizeProvider.cachedSize(for: id) {
+                totalBytes += size
+            } else {
+                unknownCount += 1
+            }
+        }
+        selectionBar.update(count: selectionStore.count,
+                            totalBytes: totalBytes,
+                            unknownSizeCount: unknownCount)
+    }
+
+    /// 按选择顺序取出资源。
+    /// 不能用 repository 查，因为它只有当前筛选命中的项，改了筛选就会漏掉之前选的。
+    private func assetsForSelection() -> [PHAsset] {
+        let ids = selectionStore.selectedIDs
+        guard !ids.isEmpty else { return [] }
+
+        let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        var byID: [String: PHAsset] = [:]
+        result.enumerateObjects { asset, _, _ in
+            byID[asset.localIdentifier] = asset
+        }
+        // fetch 不保证按传入顺序返回，这里按选择顺序重排
+        return ids.compactMap { byID[$0] }
     }
 
     private func finishSelection() {
-        let assets = selectionStore.orderedItems.map(\.asset)
+        let assets = assetsForSelection()
         guard !assets.isEmpty else { return }
         onFinish?(assets)
 
         guard configuration.automaticallyDismissOnFinish else { return }
         closeSelf()
+    }
+
+    // MARK: - 预览
+
+    /// 打开预览。
+    /// - Parameters:
+    ///   - mode: .all 是当前筛选排序后的完整列表，.selectedOnly 只预览已选项
+    ///   - startIndex: 定位到第几项，默认第一项
+    private func openPreview(mode: PreviewContext.Mode, startIndex: Int = 0) {
+        let previewItems: [MediaItem]
+        switch mode {
+        case .all:
+            previewItems = repository.visibleItems(filter: filter, sort: sort)
+        case .selectedOnly:
+            // 已选项可能被当前筛选排除，必须用全量查询，不能只查 repository
+            previewItems = selectionStore.selectedIDs.compactMap { itemIgnoringFilter(for: $0) }
+        }
+        guard !previewItems.isEmpty else { return }
+
+        previewMode = mode
+        let context = PreviewContext(
+            mode: mode,
+            items: previewItems,
+            startIndex: min(max(startIndex, 0), previewItems.count - 1),
+            store: selectionStore,
+            fileSizeProvider: sizeProvider,
+            imageManager: imageManager,
+            itemLookup: { [weak self] id in
+                guard let self else { return nil }
+                return self.itemIgnoringFilter(for: id)
+            }
+        )
+
+        let controller = MediaPreviewViewController(context: context, delegate: self)
+        previewController = controller
+        present(controller, animated: true)
+    }
+
+    /// 按 id 查资源，不受当前筛选影响。
+    /// repository 只保留当前筛选命中的项，改过类型或时间段之后要查这里。
+    private func itemIgnoringFilter(for id: String) -> MediaItem? {
+        if let item = repository.item(withID: id) { return item }
+        if let cached = archivedItems[id] { return cached }
+
+        let result = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
+        guard let asset = result.firstObject else { return nil }
+        let item = MediaItem(asset: asset, fileSize: sizeProvider.cachedSize(for: id))
+        archivedItems[id] = item
+        return item
+    }
+
+    /// 预览页还开着时，把最新的数据推给它。相册变化、筛选变化后调用。
+    private func pushDataToPreviewIfNeeded() {
+        guard let previewController else { return }
+
+        let items: [MediaItem]
+        switch previewMode {
+        case .all:
+            items = repository.visibleItems(filter: filter, sort: sort)
+        case .selectedOnly:
+            items = selectionStore.selectedIDs.compactMap { itemIgnoringFilter(for: $0) }
+        }
+        previewController.update(items: items)
+    }
+
+    /// 预览关掉后回到列表，滚到刚才看的那一项。
+    private func focusPendingPreviewItemIfNeeded() {
+        guard let id = pendingPreviewFocusID else { return }
+        pendingPreviewFocusID = nil
+        guard let index = visibleIDs.firstIndex(of: id) else { return }
+
+        let indexPath = IndexPath(item: index, section: 0)
+        guard !collectionView.indexPathsForVisibleItems.contains(indexPath) else { return }
+        collectionView.scrollToItem(at: indexPath, at: .centeredVertically, animated: false)
     }
 
     @objc private func cancelTapped() {
@@ -826,9 +939,11 @@ public final class MediaPickerViewController: UIViewController {
 
 extension MediaPickerViewController: UICollectionViewDelegate {
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        // 点单元格其余区域：进预览，定位到这一项。
+        // 右上角圆圈是独立的 UIControl，点它会拦在前面，不会走到这里。
         collectionView.deselectItem(at: indexPath, animated: false)
         guard indexPath.item < visibleIDs.count else { return }
-        toggleSelection(id: visibleIDs[indexPath.item])
+        openPreview(mode: .all, startIndex: indexPath.item)
     }
 }
 
@@ -865,11 +980,12 @@ extension MediaPickerViewController: UICollectionViewDataSourcePrefetching {
 extension MediaPickerViewController: SwipeSelectionHandlerDelegate {
     func swipeSelectionHandler(_ handler: SwipeSelectionHandler, isSelectedAt index: Int) -> Bool {
         guard index >= 0, index < visibleIDs.count else { return false }
-        return selectionStore.contains(visibleIDs[index])
+        return selectionStore.isSelected(visibleIDs[index])
     }
 
     func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didBeginAt index: Int) {
-        swipeSnapshot = Set(selectionStore.ids)
+        // 记下手势开始前的整份状态，反向滑回时用它恢复
+        swipeSnapshot = Set(selectionStore.selectedIDs)
         swipeLastRange = nil
     }
 
@@ -879,7 +995,6 @@ extension MediaPickerViewController: SwipeSelectionHandlerDelegate {
 
     func swipeSelectionHandlerDidEnd(_ handler: SwipeSelectionHandler) {
         swipeLastRange = nil
-        updateSelectionBar()
     }
 
     private func applySwipeSelection(range: ClosedRange<Int>, selecting: Bool) {
@@ -895,35 +1010,45 @@ extension MediaPickerViewController: SwipeSelectionHandlerDelegate {
             let id = visibleIDs[index]
 
             if selecting {
-                guard !selectionStore.contains(id) else { continue }
-                guard canSelectMore() else {
+                guard !selectionStore.isSelected(id) else { continue }
+                if selectionStore.set(id, selected: true) == .rejectedLimit {
                     notifySelectionLimit()
                     break
                 }
-                guard let item = repository.item(withID: id) else { continue }
-                selectionStore.select(item)
             } else {
-                selectionStore.deselect(id)
+                selectionStore.set(id, selected: false)
             }
         }
 
         swipeLastRange = range
-        refreshVisibleSelectionStyles()
-        updateSelectionBar()
+        // 样式和底部栏由 store 的通知统一刷新，这里不再手动调
     }
 
     private func restoreSelection(at index: Int) {
         guard index >= 0, index < visibleIDs.count else { return }
         let id = visibleIDs[index]
         let shouldBeSelected = swipeSnapshot.contains(id)
+        selectionStore.set(id, selected: shouldBeSelected)
+    }
+}
 
-        if shouldBeSelected, !selectionStore.contains(id) {
-            if let item = repository.item(withID: id) {
-                selectionStore.select(item)
+// MARK: - 选中状态
+
+extension MediaPickerViewController: SelectionStoreObserver {
+    func selectionDidChange(changedIDs: Set<String>, orderChanged: Bool) {
+        if orderChanged {
+            // 删掉中间某一项后，后面所有已选项的序号都要前移，只能全量刷可见格
+            refreshVisibleSelectionStyles()
+        } else {
+            // 只是追加选中，按 id 精确刷新，滑动多选时每秒几十次也不会卡
+            for indexPath in collectionView.indexPathsForVisibleItems {
+                guard indexPath.item < visibleIDs.count,
+                      changedIDs.contains(visibleIDs[indexPath.item]),
+                      let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell else { continue }
+                cell.updateSelection(index: selectionStore.order(of: visibleIDs[indexPath.item]))
             }
-        } else if !shouldBeSelected, selectionStore.contains(id) {
-            selectionStore.deselect(id)
         }
+        updateSelectionBar()
     }
 }
 
@@ -933,6 +1058,33 @@ extension MediaPickerViewController: PHPhotoLibraryChangeObserver {
     public func photoLibraryDidChange(_ changeInstance: PHChange) {
         DispatchQueue.main.async { [weak self] in
             self?.scheduleReloadAfterLibraryChange()
+        }
+    }
+}
+
+// MARK: - 预览回调
+
+extension MediaPickerViewController: MediaPreviewDelegate {
+    func previewDidMove(to itemID: String) {
+        // 先记下来，等预览关掉、列表重新出现时再滚过去
+        pendingPreviewFocusID = itemID
+    }
+
+    func previewDidFinish(selected: [PHAsset]) {
+        guard !selected.isEmpty else { return }
+        onFinish?(selected)
+
+        guard configuration.automaticallyDismissOnFinish else {
+            // 调用方要自己控制关闭时机，那至少先把预览收掉，回到列表
+            previewController?.dismiss(animated: true)
+            previewController = nil
+            return
+        }
+
+        // 预览是 present 在列表页上的，得先把它收掉，再关列表页，否则会把列表页一起带走
+        previewController?.dismiss(animated: false) { [weak self] in
+            self?.previewController = nil
+            self?.closeSelf()
         }
     }
 }

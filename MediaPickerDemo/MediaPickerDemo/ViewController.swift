@@ -63,7 +63,7 @@ final class ViewController: UIViewController {
         contentStack.addArrangedSubview(makeResultsSection())
 
         let tipLabel = UILabel()
-        tipLabel.text = "小提示：Mac Catalyst 第一次运行会弹出相册权限。若相册是空的，先往系统“照片”App 里拖几张图片或视频，再重新打开选择器。"
+        tipLabel.text = "小提示：Mac Catalyst 第一次运行会弹出相册权限。若相册是空的，先往系统“照片”App 里拖几张图片或视频，再重新打开选择器。点缩略图任意位置（右上角圆圈除外）可以进全屏预览。"
         tipLabel.font = .systemFont(ofSize: 12)
         tipLabel.textColor = .tertiaryLabel
         tipLabel.numberOfLines = 0
@@ -85,6 +85,8 @@ final class ViewController: UIViewController {
             "排序：按日期、大小、视频时长，各支持正序和倒序",
             "单元格：创建时间、磁盘占用；视频额外显示时长",
             "多选：点选 + 横向滑动连选，滑到边缘自动滚动",
+            "预览：点单元格进全屏预览，左右翻页、双指缩放、视频自动播放",
+            "预览内也能选中，底部「预览」只显示已选项",
             "兜底：没给相册权限时，可以退回系统 PHPicker"
         ]
         for feature in features {
