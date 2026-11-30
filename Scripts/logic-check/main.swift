@@ -117,6 +117,8 @@ check(MediaFormatters.sizeRangeText(min: tenMB, max: hundredMB).contains("–"),
 let dateComponents = DateComponents(year: 2024, month: 5, day: 1, hour: 14, minute: 30)
 let sampleDate = Calendar.current.date(from: dateComponents)!
 check(MediaFormatters.dateText(for: sampleDate) == "2024-05-01 14:30", "日期格式 yyyy-MM-dd HH:mm")
+check(MediaFormatters.compactDateText(for: sampleDate) == "05-01 14:30", "窄格子日期省掉年份")
+check(MediaFormatters.monthDayText(for: sampleDate) == "05-01", "最窄格子只留月日")
 
 print("== 快捷时间段 ==")
 check(MediaDateQuickRange.today.range() != nil, "今天有区间")
@@ -260,6 +262,29 @@ let bigTarget = PreviewMath.highQualityTargetSize(pixelWidth: 8000, pixelHeight:
 check(abs(bigTarget.width - 4096) < 0.5 && abs(bigTarget.height - 2048) < 0.5, "大图最长边限制在 4096")
 let zeroTarget = PreviewMath.highQualityTargetSize(pixelWidth: 0, pixelHeight: 0)
 check(zeroTarget.width >= 1 && zeroTarget.height >= 1, "尺寸为 0 时兜底成 1，避免除零")
+
+print("== 网格：列数 ==")
+check(GridMath.columns(configured: 4, width: 390, spacing: 2) == 4, "iPhone 390pt 默认 4 列")
+check(GridMath.columns(configured: 5, width: 390, spacing: 2) == 5, "显式配置 5 列就出 5 列")
+check(GridMath.columns(configured: 8, width: 390, spacing: 2) == 8, "窄屏配 8 列也照做（每格 46pt 仍能点）")
+check(GridMath.columns(configured: 5, width: 1024, spacing: 2) == 10, "iPad 1024pt 自动补到 10 列，格子不被拉大")
+check(GridMath.columns(configured: 8, width: 1024, spacing: 2) == 10, "宽屏时配置值小于自动值，取自动值")
+check(GridMath.columns(configured: 12, width: 1600, spacing: 2) == 15, "Catalyst 1600pt 按 100pt 目标算出 15 列")
+check(GridMath.columns(configured: 0, width: 200, spacing: 2) == 2, "配置 0 钳到 2 列")
+check(GridMath.columns(configured: 99, width: 390, spacing: 2) == 8, "配置 99 先钳到上限，再被 44pt 最小宽挡住")
+check(GridMath.columns(configured: 99, width: 390, spacing: 2) <= GridMath.maxColumns, "列数不超过上限")
+check(GridMath.columns(configured: 4, width: 320, spacing: 2) == 4, "SE 320pt 默认 4 列")
+check(GridMath.columns(configured: 4, width: 0, spacing: 2) == 4, "宽度未知时先按配置值走")
+
+print("== 网格：单元格边长 ==")
+let width5 = GridMath.itemWidth(width: 390, columns: 5, spacing: 2)
+check(width5 == 76, "390pt 5 列每格 76pt（76.4 向下取整）")
+check(width5 * 5 + 4 * 2 <= 390, "5 列总宽不超出容器")
+let width10 = GridMath.itemWidth(width: 1024, columns: 10, spacing: 2)
+check(width10 == 100, "1024pt 10 列每格 100pt，正好是目标边长")
+check(GridMath.itemWidth(width: 390, columns: 0, spacing: 2) == 0, "列数为 0 时返回 0，避免除零")
+let floorWidth = GridMath.itemWidth(width: 100, columns: 3, spacing: 2)
+check(floorWidth == 32, "边长向下取整，零头留在右边")
 
 print("")
 if failures == 0 {

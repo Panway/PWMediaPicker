@@ -53,9 +53,10 @@ final class PreviewPlayerCoordinator {
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
         options.deliveryMode = .automatic
-        options.progressHandler = { progress, _, _, _ in
-            // 进度回调线程不确定，统一回主线程
-            DispatchQueue.main.async { [weak self] in
+        options.progressHandler = { [weak self] progress, _, _, _ in
+            // 进度回调线程不确定，统一回主线程。
+            // 这里必须弱捕获：闭包会被 PHImageManager 持有到请求结束，强捕获等于把协调器一起拖住。
+            DispatchQueue.main.async {
                 self?.targetCell?.updateDownloadProgress(progress)
             }
         }

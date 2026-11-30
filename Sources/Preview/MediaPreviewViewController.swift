@@ -557,14 +557,21 @@ final class MediaPreviewViewController: UIViewController {
 // MARK: - 分页滚动
 
 extension MediaPreviewViewController: UICollectionViewDelegate {
-    /// 单元格真正上屏时才起播。
+    /// 单元格真正上屏时才做最后一步准备。
     ///
-    /// diffable data source 的 apply 是异步的，`updateCurrentPage()` 被调用的那几次
-    /// 单元格可能都还没建出来（`cellForItem` 返回 nil），只靠它会出现"视频页停在封面上、
-    /// 控制条也不出现"的情况。
+    /// - 图片页：离开屏幕时图被清掉了，而重新上屏时 UICollectionView 可能直接复用
+    ///   原 cell、不再回调数据源，这里必须补一次加载，否则整页黑屏；
+    /// - 视频页：起播。diffable data source 的 apply 是异步的，`updateCurrentPage()`
+    ///   被调用的那几次单元格可能都还没建出来（`cellForItem` 返回 nil），只靠它会出现
+    ///   "视频页停在封面上、控制条也不出现"的情况。
     func collectionView(_ collectionView: UICollectionView,
                         willDisplay cell: UICollectionViewCell,
                         forItemAt indexPath: IndexPath) {
+        // 图片页重新上屏时不一定会再走数据源，这里补一次加载，否则会黑屏
+        if let imageCell = cell as? PreviewImageCell {
+            imageCell.reloadIfNeeded()
+            return
+        }
         guard indexPath.item == currentIndex, let videoCell = cell as? PreviewVideoCell else { return }
         updateVideoControlsBottomInset()
         syncPlaybackForCurrentPage(displayedCell: videoCell)

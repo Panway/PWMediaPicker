@@ -25,6 +25,7 @@ swiftc -O \
     Sources/Model/MediaItem.swift \
     Sources/Model/SelectionStore.swift \
     Sources/Support/MediaFormatters.swift \
+    Sources/Support/GridMath.swift \
     Sources/Preview/PreviewMath.swift \
     Scripts/logic-check/main.swift \
     -framework Photos \

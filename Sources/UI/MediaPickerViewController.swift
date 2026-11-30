@@ -13,6 +13,11 @@ public final class MediaPickerViewController: UIViewController {
     public struct Configuration {
         /// 最多可选数量，0 表示不限。
         public var maxSelectionCount: Int
+        /// 每行显示几列，默认 4。允许 2...16，超出会被钳制。
+        ///
+        /// 手机竖屏就是这个值本身；iPad、横屏、Catalyst 等宽窗口会自动补列，
+        /// 保证单元格边长不小于 100pt，否则会被拉成大方块。想要更多列就把这个值调大。
+        public var columnsPerRow: Int
         /// 打开时的筛选条件。
         public var initialFilter: MediaFilter
         /// 打开时的排序条件。
@@ -21,10 +26,12 @@ public final class MediaPickerViewController: UIViewController {
         public var automaticallyDismissOnFinish: Bool
 
         public init(maxSelectionCount: Int = 0,
+                    columnsPerRow: Int = 4,
                     initialFilter: MediaFilter = MediaFilter(),
                     initialSort: MediaSort = MediaSort(),
                     automaticallyDismissOnFinish: Bool = true) {
             self.maxSelectionCount = maxSelectionCount
+            self.columnsPerRow = columnsPerRow
             self.initialFilter = initialFilter
             self.initialSort = initialSort
             self.automaticallyDismissOnFinish = automaticallyDismissOnFinish
@@ -351,15 +358,15 @@ public final class MediaPickerViewController: UIViewController {
     }
 
     private func updateGridMetrics(width: CGFloat) {
-        let minimumCellWidth: CGFloat = 100
         let spacing: CGFloat = 2
-        let columns = max(3, Int(width / minimumCellWidth))
-        let itemWidth = floor((width - CGFloat(columns - 1) * spacing) / CGFloat(columns))
+        let columns = GridMath.columns(configured: configuration.columnsPerRow, width: width, spacing: spacing)
+        let itemWidth = GridMath.itemWidth(width: width, columns: columns, spacing: spacing)
 
         if let layout = collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
             layout.itemSize = CGSize(width: itemWidth, height: itemWidth)
             layout.invalidateLayout()
         }
+        // 格子边长变了，按旧尺寸缓存的缩略图全部作废
         imageManager.stopCachingImagesForAllAssets()
     }
 

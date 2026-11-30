@@ -18,6 +18,22 @@ public enum MediaFormatters {
         return formatter
     }()
 
+    /// 每行 5 列以上时格子只有 70 多 pt，带年份的完整时间放不下，去掉年份。
+    private static let compactDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter
+    }()
+
+    /// 6 列以上连时分都放不下，只留月日。
+    private static let monthDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM-dd"
+        return formatter
+    }()
+
     /// 大小用 ByteCountFormatter 的 .file 风格，和系统"照片"App 一致（1 MB = 1,000,000 字节）。
     private static let byteFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
@@ -35,6 +51,16 @@ public enum MediaFormatters {
 
     public static func shortDateText(_ date: Date) -> String {
         shortDateFormatter.string(from: date)
+    }
+
+    /// 窄格子里用的日期文本，省掉年份只留「月-日 时:分」。
+    public static func compactDateText(for date: Date) -> String {
+        compactDateFormatter.string(from: date)
+    }
+
+    /// 更窄的格子里连时分都放不下，只留「月-日」。
+    public static func monthDayText(for date: Date) -> String {
+        monthDayFormatter.string(from: date)
     }
 
     /// 大小文本，读不到时显示 "--"，不要显示 0。

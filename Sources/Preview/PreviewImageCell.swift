@@ -59,7 +59,14 @@ final class PreviewImageCell: UICollectionViewCell {
         loadingIndicator.stopAnimating()
     }
 
-    func prepareForReload() {
+    /// 重新上屏时调用。
+    ///
+    /// `didEndDisplaying` 会把图片清掉以控制内存，但 cell 再次上屏时
+    /// UICollectionView 可能直接复用原对象、不再回调 `cellForItemAt`，
+    /// 也就是不会再走 `configure`。这时候必须在这里补一次加载，否则整页黑屏。
+    func reloadIfNeeded() {
+        // 有图不用重载；needsInitialLayout 为 true 说明 configure 刚设过、马上会加载
+        guard zoomScrollView.imageView.image == nil, !needsInitialLayout else { return }
         needsInitialLayout = true
         setNeedsLayout()
     }

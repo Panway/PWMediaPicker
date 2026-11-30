@@ -9,8 +9,8 @@
 | 模块 | 说明 |
 | --- | --- |
 | 相册权限 | 完整授权、有限授权、拒绝、受限四种状态都有对应界面 |
-| 网格 | 自动列数（最小单元格约 100pt），iPhone 竖屏 3 列，iPad / Mac 更多列 |
-| 单元格 | 创建时间、磁盘占用；视频显示时长，Live Photo 有 LIVE 角标 |
+| 网格 | 每行默认 4 列（`Configuration.columnsPerRow` 可改），iPhone 竖屏就是设定值；iPad / Mac 宽窗口自动补列，保证单元格不小于 100pt |
+| 单元格 | 创建时间、磁盘占用；视频显示时长，Live Photo 有 LIVE 角标。格子越窄信息越精简：3 列带年份，4–5 列省年份，6 列以上只留月日并隐藏时长角标 |
 | 筛选 | 类型（全部 / 图片 / 视频）+ 时间段 + 文件大小区间，可叠加 |
 | 排序 | 日期 / 大小 / 视频时长，各支持正序倒序 |
 | 多选 | 点选 + 横向滑动连选，滑到列表边缘自动滚动，反向滑回可取消 |
@@ -63,7 +63,7 @@ xcodebuild test -project MediaPickerDemo.xcodeproj -scheme MediaPickerDemo \
 sh Scripts/logic-check/run.sh
 ```
 
-不需要 Xcode 工程、不需要签名、不经过 XCTest。93 项断言覆盖排序的六种组合、大小筛选边界、时间段规范化、条件填反自动交换、格式化文案，以及选中状态的顺序与上限、预览页码换算、缩放倍率与矩形计算。
+不需要 Xcode 工程、不需要签名、不经过 XCTest。111 项断言覆盖排序的六种组合、大小筛选边界、时间段规范化、条件填反自动交换、格式化文案（含三档日期）、网格列数与单元格边长、选中状态的顺序与上限、预览页码换算、缩放倍率与矩形计算。
 
 ## 集成到自己的工程
 
@@ -99,6 +99,7 @@ import MediaPicker
 
 var configuration = MediaPickerViewController.Configuration()
 configuration.maxSelectionCount = 9                 // 0 表示不限
+configuration.columnsPerRow = 4                     // 每行几列，默认 4，可填 2...16
 configuration.initialSort = MediaSort(field: .date, ascending: false)
 
 let picker = MediaPickerViewController(configuration: configuration)
@@ -115,6 +116,18 @@ let navigationController = UINavigationController(rootViewController: picker)
 navigationController.modalPresentationStyle = .fullScreen
 present(navigationController, animated: true)
 ```
+
+`columnsPerRow` 的规则：
+
+| 场景 | 实际列数 |
+| --- | --- |
+| iPhone 竖屏 390pt，配置 4（默认） | 4 列，每格 96pt |
+| iPhone 竖屏 390pt，配置 5 | 5 列，每格 76pt |
+| iPhone 竖屏 390pt，配置 8 | 8 列，每格 46pt（会被 44pt 最小可点边长兜住，不会更窄） |
+| iPad 1024pt，配置 4 | 10 列，每格 100pt —— 宽屏自动补列，否则格子会被拉成大方块 |
+| 配置 0 或 99 | 钳到 2 或上限，不会真的按这个值排 |
+
+单元格内容会跟着宽度分三档：3 列（≥108pt）显示带年份的完整时间，4–5 列（72–108pt）省掉年份，6 列以上（<72pt）只留「月-日」并把视频时长角标收起来，避免和右上角圆圈挤在一起。
 
 自定义初始筛选条件：
 
@@ -157,7 +170,8 @@ configuration.initialFilter = filter
 │   │   ├── MediaRepository.swift             fetch + 内存过滤排序
 │   │   └── FileSizeProvider.swift            大小读取、缓存、后台批量统计
 │   ├── Support/
-│   │   └── MediaFormatters.swift         时间 / 大小 / 时长格式化
+│   │   ├── MediaFormatters.swift         时间 / 大小 / 时长格式化
+│   │   └── GridMath.swift                列数与单元格边长的纯函数（可单测）
 │   ├── Preview/
 │   │   ├── MediaPreviewViewController.swift  预览容器：分页 + 顶底栏 + 播放协调
 │   │   ├── PreviewContext.swift              PreviewContext 与 MediaPreviewDelegate
@@ -190,9 +204,10 @@ Demo 在 `MediaPickerDemo/`，只依赖公开 API，可以当接入示例看。
 
 完整记录见 `SELF_TEST.md`，结论摘要：
 
-- 排序、筛选、格式化、选中状态、预览分页与缩放共 93 项逻辑断言全部通过。
+- 排序、筛选、格式化、网格布局、选中状态、预览分页与缩放共 111 项逻辑断言全部通过。
 - 在 Mac Catalyst 上编译零错误、零警告，App 可正常启动。
 - 预览页底部信息条在真机 iPhone 13 上装包截图确认：「已选 2 项 / 共 3.8 MB」两行都在，0 项时显示「点右上角圆圈选择」且「完成」置灰。
+- 网格列数在真机 iPhone 13 上分别按 3 / 4 / 5 / 8 列装包截图确认：3 列显示带年份的完整时间、4 列（现默认）与 5 列省年份、8 列只留月日且收起时长角标，文字无截断、角标不压圆圈。
 - 权限场景、滑动多选、选中态保持、相册变化刷新、兜底选择器、预览交互经代码审查确认，需要人工点一遍的项在 `SELF_TEST.md` 里列了清单。
 - 万张照片规模的流畅度、预览内存、视频播放的实际手感未实测，需要真机或足够大的相册。
 
@@ -207,6 +222,7 @@ Demo 在 `MediaPickerDemo/`，只依赖公开 API，可以当接入示例看。
 7. 选中状态只有一个来源 `SelectionStore`，列表页和预览页订阅同一份通知，所以预览里选中、返回列表后序号和总大小自动一致，不需要额外的同步代码。
 8. 预览的页码、aspect-fit 尺寸、双击倍率、删除后跳转规则都抽成 `PreviewMath` 里的纯函数，能直接跑断言，不用起界面。
 9. 视频音频用 `.ambient` 会话：跟随系统静音开关，且不打断用户正在听的音乐。翻页、切后台、关闭预览都会停掉播放器。
+10. 网格列数只认 `columnsPerRow`，宽屏再按 100pt 目标自动补列——iPad 上死守 4 列会把格子拉成 250pt 的大方块。反过来的极端情况（配 16 列）由 44pt 最小可点边长兜住。列数和边长的计算在 `GridMath` 里，是纯函数，能离线跑断言。
 
 ## 已知限制
 
