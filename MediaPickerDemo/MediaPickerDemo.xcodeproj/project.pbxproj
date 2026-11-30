@@ -1,0 +1,617 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 110;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA1100000000000000000001 /* MediaPicker in Frameworks */ = {isa = PBXBuildFile; productRef = AA1100000000000000000002 /* MediaPicker */; };
+		AA1100000000000000000004 /* MediaPicker in Frameworks */ = {isa = PBXBuildFile; productRef = AA1100000000000000000005 /* MediaPicker */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3B58EE6130BD6959004AD57D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3B58EE4230BD6958004AD57D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3B58EE4930BD6958004AD57D;
+			remoteInfo = MediaPickerDemo;
+		};
+		3B58EE6B30BD6959004AD57D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3B58EE4230BD6958004AD57D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3B58EE4930BD6958004AD57D;
+			remoteInfo = MediaPickerDemo;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		3B58EE4A30BD6958004AD57D /* MediaPickerDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MediaPickerDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3B58EE6030BD6959004AD57D /* MediaPickerDemoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MediaPickerDemoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3B58EE6A30BD6959004AD57D /* MediaPickerDemoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MediaPickerDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		3B58EE7030BD6959004AD57D /* Exceptions for "MediaPickerDemo" folder in "MediaPickerDemo" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 3B58EE4930BD6958004AD57D /* MediaPickerDemo */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		3B58EE4C30BD6958004AD57D /* MediaPickerDemo */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				3B58EE7030BD6959004AD57D /* Exceptions for "MediaPickerDemo" folder in "MediaPickerDemo" target */,
+			);
+			path = MediaPickerDemo;
+			sourceTree = "<group>";
+		};
+		3B58EE6330BD6959004AD57D /* MediaPickerDemoTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MediaPickerDemoTests;
+			sourceTree = "<group>";
+		};
+		3B58EE6D30BD6959004AD57D /* MediaPickerDemoUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MediaPickerDemoUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3B58EE4730BD6958004AD57D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				AA1100000000000000000001 /* MediaPicker in Frameworks */,
+			);
+		};
+		3B58EE5D30BD6959004AD57D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				AA1100000000000000000004 /* MediaPicker in Frameworks */,
+			);
+		};
+		3B58EE6730BD6959004AD57D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3B58EE4130BD6958004AD57D = {
+			isa = PBXGroup;
+			children = (
+				3B58EE4C30BD6958004AD57D /* MediaPickerDemo */,
+				3B58EE6330BD6959004AD57D /* MediaPickerDemoTests */,
+				3B58EE6D30BD6959004AD57D /* MediaPickerDemoUITests */,
+				3B58EE4B30BD6958004AD57D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		3B58EE4B30BD6958004AD57D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3B58EE4A30BD6958004AD57D /* MediaPickerDemo.app */,
+				3B58EE6030BD6959004AD57D /* MediaPickerDemoTests.xctest */,
+				3B58EE6A30BD6959004AD57D /* MediaPickerDemoUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3B58EE4930BD6958004AD57D /* MediaPickerDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3B58EE7130BD6959004AD57D /* Build configuration list for PBXNativeTarget "MediaPickerDemo" */;
+			buildPhases = (
+				3B58EE4630BD6958004AD57D /* Sources */,
+				3B58EE4730BD6958004AD57D /* Frameworks */,
+				3B58EE4830BD6958004AD57D /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				3B58EE4C30BD6958004AD57D /* MediaPickerDemo */,
+			);
+			name = MediaPickerDemo;
+			packageProductDependencies = (
+				AA1100000000000000000002 /* MediaPicker */,
+			);
+			productName = MediaPickerDemo;
+			productReference = 3B58EE4A30BD6958004AD57D /* MediaPickerDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+		3B58EE5F30BD6959004AD57D /* MediaPickerDemoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3B58EE7630BD6959004AD57D /* Build configuration list for PBXNativeTarget "MediaPickerDemoTests" */;
+			buildPhases = (
+				3B58EE5C30BD6959004AD57D /* Sources */,
+				3B58EE5D30BD6959004AD57D /* Frameworks */,
+				3B58EE5E30BD6959004AD57D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3B58EE6230BD6959004AD57D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				3B58EE6330BD6959004AD57D /* MediaPickerDemoTests */,
+			);
+			name = MediaPickerDemoTests;
+			packageProductDependencies = (
+				AA1100000000000000000005 /* MediaPicker */,
+			);
+			productName = MediaPickerDemoTests;
+			productReference = 3B58EE6030BD6959004AD57D /* MediaPickerDemoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		3B58EE6930BD6959004AD57D /* MediaPickerDemoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3B58EE7930BD6959004AD57D /* Build configuration list for PBXNativeTarget "MediaPickerDemoUITests" */;
+			buildPhases = (
+				3B58EE6630BD6959004AD57D /* Sources */,
+				3B58EE6730BD6959004AD57D /* Frameworks */,
+				3B58EE6830BD6959004AD57D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3B58EE6C30BD6959004AD57D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				3B58EE6D30BD6959004AD57D /* MediaPickerDemoUITests */,
+			);
+			name = MediaPickerDemoUITests;
+			productName = MediaPickerDemoUITests;
+			productReference = 3B58EE6A30BD6959004AD57D /* MediaPickerDemoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3B58EE4230BD6958004AD57D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					3B58EE4930BD6958004AD57D = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					3B58EE5F30BD6959004AD57D = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 3B58EE4930BD6958004AD57D;
+					};
+					3B58EE6930BD6959004AD57D = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 3B58EE4930BD6958004AD57D;
+					};
+				};
+			};
+			buildConfigurationList = 3B58EE4530BD6958004AD57D /* Build configuration list for PBXProject "MediaPickerDemo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 3B58EE4130BD6958004AD57D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AA1100000000000000000003 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3B58EE4B30BD6958004AD57D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3B58EE4930BD6958004AD57D /* MediaPickerDemo */,
+				3B58EE5F30BD6959004AD57D /* MediaPickerDemoTests */,
+				3B58EE6930BD6959004AD57D /* MediaPickerDemoUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3B58EE4830BD6958004AD57D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		3B58EE5E30BD6959004AD57D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		3B58EE6830BD6959004AD57D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3B58EE4630BD6958004AD57D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		3B58EE5C30BD6959004AD57D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		3B58EE6630BD6959004AD57D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3B58EE6230BD6959004AD57D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3B58EE4930BD6958004AD57D /* MediaPickerDemo */;
+			targetProxy = 3B58EE6130BD6959004AD57D /* PBXContainerItemProxy */;
+		};
+		3B58EE6C30BD6959004AD57D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3B58EE4930BD6958004AD57D /* MediaPickerDemo */;
+			targetProxy = 3B58EE6B30BD6959004AD57D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3B58EE7230BD6959004AD57D /* Debug configuration for PBXNativeTarget "MediaPickerDemo" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MediaPickerDemo/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MediaPickerDemo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3B58EE7330BD6959004AD57D /* Release configuration for PBXNativeTarget "MediaPickerDemo" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MediaPickerDemo/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MediaPickerDemo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3B58EE7430BD6959004AD57D /* Debug configuration for PBXProject "MediaPickerDemo" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		3B58EE7530BD6959004AD57D /* Release configuration for PBXProject "MediaPickerDemo" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		3B58EE7730BD6959004AD57D /* Debug configuration for PBXNativeTarget "MediaPickerDemoTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MediaPickerDemoTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTS_MACCATALYST = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MediaPickerDemo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MediaPickerDemo";
+			};
+			name = Debug;
+		};
+		3B58EE7830BD6959004AD57D /* Release configuration for PBXNativeTarget "MediaPickerDemoTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MediaPickerDemoTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTS_MACCATALYST = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MediaPickerDemo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MediaPickerDemo";
+			};
+			name = Release;
+		};
+		3B58EE7A30BD6959004AD57D /* Debug configuration for PBXNativeTarget "MediaPickerDemoUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MediaPickerDemoUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = MediaPickerDemo;
+			};
+			name = Debug;
+		};
+		3B58EE7B30BD6959004AD57D /* Release configuration for PBXNativeTarget "MediaPickerDemoUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZPJG9G6LK2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MediaPickerDemoUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = MediaPickerDemo;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AA1100000000000000000003 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AA1100000000000000000002 /* MediaPicker */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MediaPicker;
+		};
+		AA1100000000000000000005 /* MediaPicker */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MediaPicker;
+		};
+/* End XCSwiftPackageProductDependency section */
+
+/* Begin XCConfigurationList section */
+		3B58EE4530BD6958004AD57D /* Build configuration list for PBXProject "MediaPickerDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B58EE7430BD6959004AD57D /* Debug configuration for PBXProject "MediaPickerDemo" */,
+				3B58EE7530BD6959004AD57D /* Release configuration for PBXProject "MediaPickerDemo" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		3B58EE7130BD6959004AD57D /* Build configuration list for PBXNativeTarget "MediaPickerDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B58EE7230BD6959004AD57D /* Debug configuration for PBXNativeTarget "MediaPickerDemo" */,
+				3B58EE7330BD6959004AD57D /* Release configuration for PBXNativeTarget "MediaPickerDemo" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		3B58EE7630BD6959004AD57D /* Build configuration list for PBXNativeTarget "MediaPickerDemoTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B58EE7730BD6959004AD57D /* Debug configuration for PBXNativeTarget "MediaPickerDemoTests" */,
+				3B58EE7830BD6959004AD57D /* Release configuration for PBXNativeTarget "MediaPickerDemoTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		3B58EE7930BD6959004AD57D /* Build configuration list for PBXNativeTarget "MediaPickerDemoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B58EE7A30BD6959004AD57D /* Debug configuration for PBXNativeTarget "MediaPickerDemoUITests" */,
+				3B58EE7B30BD6959004AD57D /* Release configuration for PBXNativeTarget "MediaPickerDemoUITests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3B58EE4230BD6958004AD57D /* Project object */;
+	validationLevel = 1;
+}

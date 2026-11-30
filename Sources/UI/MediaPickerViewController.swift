@@ -1,0 +1,972 @@
+import Photos
+import PhotosUI
+import UIKit
+
+/// 图片 / 视频选择器主页面。
+/// 用法（最简单）：
+///     let picker = MediaPickerViewController()
+///     picker.onFinish = { assets in ... }
+///     present(UINavigationController(rootViewController: picker), animated: true)
+public final class MediaPickerViewController: UIViewController {
+
+    /// 可配置项，全部有默认值，不传也能跑。
+    public struct Configuration {
+        /// 最多可选数量，0 表示不限。
+        public var maxSelectionCount: Int
+        /// 打开时的筛选条件。
+        public var initialFilter: MediaFilter
+        /// 打开时的排序条件。
+        public var initialSort: MediaSort
+        /// 点"完成"或"取消"后是否自动关闭页面。
+        public var automaticallyDismissOnFinish: Bool
+
+        public init(maxSelectionCount: Int = 0,
+                    initialFilter: MediaFilter = MediaFilter(),
+                    initialSort: MediaSort = MediaSort(),
+                    automaticallyDismissOnFinish: Bool = true) {
+            self.maxSelectionCount = maxSelectionCount
+            self.initialFilter = initialFilter
+            self.initialSort = initialSort
+            self.automaticallyDismissOnFinish = automaticallyDismissOnFinish
+        }
+    }
+
+    /// 点"完成"回调，按用户选择顺序返回资源。
+    public var onFinish: (([PHAsset]) -> Void)?
+    /// 点"取消"回调，可选。
+    public var onCancel: (() -> Void)?
+
+    private enum Section {
+        case main
+    }
+
+    private let configuration: Configuration
+    private var filter: MediaFilter
+    private var sort: MediaSort
+    private var accessLevel: PhotoAccessLevel = .notDetermined
+
+    private let repository = MediaRepository()
+    private let selectionStore = MediaSelectionStore()
+    private let imageManager = PHCachingImageManager()
+    private let sizeProvider = FileSizeProvider.shared
+
+    private lazy var collectionView: UICollectionView = makeCollectionView()
+    private var dataSource: UICollectionViewDiffableDataSource<Section, String>!
+    /// 当前列表顺序下的 id，indexPath.item 和它一一对应。
+    private var visibleIDs: [String] = []
+
+    private var sizeRequestsInFlight: Set<String> = []
+    private var isSizeStatisticsRunning = false
+    private var sizeDrivenRefreshScheduled = false
+
+    private let topInfoStack = UIStackView()
+    private let limitedBanner = UIView()
+    private let progressRow = UIView()
+    private let progressView = UIProgressView(progressViewStyle: .default)
+    private let progressLabel = UILabel()
+    private let selectionBar = SelectionBarView()
+    private let emptyStateView = StatusOverlayView()
+    private let permissionOverlay = StatusOverlayView()
+    private let loadingIndicator = UIActivityIndicatorView(style: .medium)
+
+    private var sortBarButtonItem: UIBarButtonItem?
+    private var filterBarButtonItem: UIBarButtonItem?
+
+    private var swipeHandler: SwipeSelectionHandler?
+    private var swipeSnapshot: Set<String> = []
+    private var swipeLastRange: ClosedRange<Int>?
+
+    private var reloadWorkItem: DispatchWorkItem?
+    private var lastGridWidth: CGFloat = 0
+    private var isLoading = false
+    private var toastView: UIView?
+    private var lastLimitFeedbackTime: CFTimeInterval = 0
+
+    // MARK: - 生命周期
+
+    public init(configuration: Configuration = Configuration()) {
+        self.configuration = configuration
+        self.filter = configuration.initialFilter.normalized()
+        self.sort = configuration.initialSort
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    public required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        navigationItem.largeTitleDisplayMode = .never
+        title = "\(filter.type.navigationTitle) (0)"
+
+        setupNavigationItems()
+        setupLayout()
+        setupDataSource()
+        setupSwipeHandler()
+        registerLibraryObserver()
+        updateSelectionBar()
+
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(handleDidBecomeActive),
+                                               name: UIApplication.didBecomeActiveNotification,
+                                               object: nil)
+
+        requestAccessAndLoad()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+        PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        sizeProvider.cancelBatchStatistics()
+        reloadWorkItem?.cancel()
+    }
+
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let width = view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right
+        guard width > 0, abs(width - lastGridWidth) > 0.5 else { return }
+        lastGridWidth = width
+        updateGridMetrics(width: width)
+    }
+
+    public override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            // 横竖屏切换后单元格边长变了，旧缓存尺寸全废，直接丢掉
+            self?.imageManager.stopCachingImagesForAllAssets()
+            self?.lastGridWidth = 0
+            self?.view.setNeedsLayout()
+        }
+    }
+
+    // MARK: - 界面搭建
+
+    private func setupNavigationItems() {
+        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel,
+                                                           target: self,
+                                                           action: #selector(cancelTapped))
+
+        let sortItem = UIBarButtonItem(image: UIImage(systemName: "arrow.up.arrow.down.circle"),
+                                       menu: makeSortMenu())
+        sortItem.accessibilityLabel = "排序"
+        sortBarButtonItem = sortItem
+
+        let filterItem = UIBarButtonItem(image: UIImage(systemName: "line.3.horizontal.decrease.circle"),
+                                         style: .plain,
+                                         target: self,
+                                         action: #selector(filterTapped))
+        filterItem.accessibilityLabel = "筛选"
+        filterBarButtonItem = filterItem
+
+        // 第一个元素在最右边，所以筛选放最右，和系统"照片"的布局一致
+        navigationItem.rightBarButtonItems = [filterItem, sortItem]
+    }
+
+    private func setupLayout() {
+        topInfoStack.axis = .vertical
+        topInfoStack.spacing = 0
+        topInfoStack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(topInfoStack)
+
+        setupLimitedBanner()
+        setupProgressRow()
+        topInfoStack.addArrangedSubview(limitedBanner)
+        topInfoStack.addArrangedSubview(progressRow)
+        limitedBanner.isHidden = true
+        progressRow.isHidden = true
+
+        collectionView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(collectionView)
+
+        selectionBar.translatesAutoresizingMaskIntoConstraints = false
+        selectionBar.onDone = { [weak self] in self?.finishSelection() }
+        view.addSubview(selectionBar)
+
+        emptyStateView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(emptyStateView)
+
+        permissionOverlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(permissionOverlay)
+
+        loadingIndicator.hidesWhenStopped = true
+        loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(loadingIndicator)
+
+        NSLayoutConstraint.activate([
+            topInfoStack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            topInfoStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            topInfoStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            collectionView.topAnchor.constraint(equalTo: topInfoStack.bottomAnchor),
+            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: selectionBar.topAnchor),
+
+            selectionBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            selectionBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            selectionBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            emptyStateView.topAnchor.constraint(equalTo: collectionView.topAnchor),
+            emptyStateView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            emptyStateView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            emptyStateView.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor),
+
+            permissionOverlay.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            permissionOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            permissionOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            permissionOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
+    }
+
+    private func setupLimitedBanner() {
+        limitedBanner.backgroundColor = .secondarySystemBackground
+
+        let iconView = UIImageView(image: UIImage(systemName: "info.circle"))
+        iconView.tintColor = .secondaryLabel
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = UILabel()
+        label.text = "当前仅可访问部分照片"
+        label.font = .systemFont(ofSize: 13)
+        label.textColor = .secondaryLabel
+
+        let manageButton = UIButton(type: .system)
+        manageButton.setTitle("管理", for: .normal)
+        manageButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        manageButton.addTarget(self, action: #selector(manageLimitedAccessTapped), for: .touchUpInside)
+
+        let stack = UIStackView(arrangedSubviews: [iconView, label, UIView(), manageButton])
+        stack.axis = .horizontal
+        stack.spacing = 8
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        limitedBanner.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            iconView.widthAnchor.constraint(equalToConstant: 16),
+            iconView.heightAnchor.constraint(equalToConstant: 16),
+            stack.leadingAnchor.constraint(equalTo: limitedBanner.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: limitedBanner.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: limitedBanner.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: limitedBanner.bottomAnchor, constant: -8)
+        ])
+    }
+
+    private func setupProgressRow() {
+        progressRow.backgroundColor = .secondarySystemBackground
+        progressView.progressTintColor = .systemBlue
+        progressView.translatesAutoresizingMaskIntoConstraints = false
+
+        progressLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        progressLabel.textColor = .secondaryLabel
+        progressLabel.setContentHuggingPriority(.required, for: .horizontal)
+
+        let stack = UIStackView(arrangedSubviews: [progressView, progressLabel])
+        stack.axis = .horizontal
+        stack.spacing = 10
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        progressRow.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: progressRow.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: progressRow.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: progressRow.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: progressRow.bottomAnchor, constant: -8)
+        ])
+    }
+
+    private func makeCollectionView() -> UICollectionView {
+        let layout = UICollectionViewFlowLayout()
+        layout.minimumInteritemSpacing = 2
+        layout.minimumLineSpacing = 2
+        layout.sectionInset = .zero
+
+        let view = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        view.backgroundColor = .systemBackground
+        view.alwaysBounceVertical = true
+        view.contentInsetAdjustmentBehavior = .never
+        view.allowsMultipleSelection = false
+        view.keyboardDismissMode = .onDrag
+        view.register(MediaPickerCell.self, forCellWithReuseIdentifier: MediaPickerCell.reuseIdentifier)
+        view.delegate = self
+        view.prefetchDataSource = self
+        return view
+    }
+
+    private func setupDataSource() {
+        dataSource = UICollectionViewDiffableDataSource<Section, String>(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
+            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: MediaPickerCell.reuseIdentifier, for: indexPath) as! MediaPickerCell
+            guard let self, let item = self.repository.item(withID: id) else { return cell }
+
+            cell.configure(item: item,
+                           selectionIndex: self.selectionStore.position(of: id),
+                           imageManager: self.imageManager,
+                           displayScale: collectionView.traitCollection.displayScale)
+            if item.fileSize == nil {
+                self.requestSizeIfNeeded(for: item)
+            }
+            return cell
+        }
+        collectionView.dataSource = dataSource
+    }
+
+    private func setupSwipeHandler() {
+        let handler = SwipeSelectionHandler(collectionView: collectionView)
+        handler.delegate = self
+        swipeHandler = handler
+    }
+
+    private func updateGridMetrics(width: CGFloat) {
+        let minimumCellWidth: CGFloat = 100
+        let spacing: CGFloat = 2
+        let columns = max(3, Int(width / minimumCellWidth))
+        let itemWidth = floor((width - CGFloat(columns - 1) * spacing) / CGFloat(columns))
+
+        if let layout = collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
+            layout.itemSize = CGSize(width: itemWidth, height: itemWidth)
+            layout.invalidateLayout()
+        }
+        imageManager.stopCachingImagesForAllAssets()
+    }
+
+    // MARK: - 权限
+
+    private func requestAccessAndLoad() {
+        let level = PhotoAuthorizationManager.currentLevel()
+        accessLevel = level
+
+        if level == .notDetermined {
+            setLoading(true)
+            PhotoAuthorizationManager.request { [weak self] newLevel in
+                self?.handleAccessLevel(newLevel)
+            }
+        } else {
+            handleAccessLevel(level)
+        }
+    }
+
+    private func handleAccessLevel(_ level: PhotoAccessLevel) {
+        accessLevel = level
+        setLoading(false)
+        filterBarButtonItem?.isEnabled = level.canReadLibrary
+        sortBarButtonItem?.isEnabled = level.canReadLibrary
+
+        switch level {
+        case .authorized, .limited:
+            permissionOverlay.isHidden = true
+            collectionView.isHidden = false
+            selectionBar.isHidden = false
+            limitedBanner.isHidden = level != .limited
+            reloadAll()
+
+        case .denied, .restricted:
+            limitedBanner.isHidden = true
+            progressRow.isHidden = true
+            showPermissionOverlay(denied: true)
+
+        case .notDetermined:
+            showPermissionOverlay(denied: false)
+        }
+    }
+
+    private func showPermissionOverlay(denied: Bool) {
+        collectionView.isHidden = true
+        selectionBar.isHidden = true
+        emptyStateView.isHidden = true
+        permissionOverlay.isHidden = false
+
+        var actions: [StatusOverlayView.Action] = [
+            .init(title: "去设置开启", isPrimary: true) {
+                PhotoAuthorizationManager.openSystemSettings()
+            },
+            .init(title: "使用系统选择器", isPrimary: false) { [weak self] in
+                self?.presentSystemPicker()
+            }
+        ]
+        if !denied {
+            actions.removeFirst()
+        }
+
+        permissionOverlay.configure(
+            icon: "photo.on.rectangle.angled",
+            title: denied ? "无法访问相册" : "需要相册权限",
+            message: denied
+                ? "请在系统设置中允许访问照片。也可以临时使用系统选择器，但系统选择器不支持筛选和排序。"
+                : "读取相册需要你的授权，授权后即可按类型、时间、大小筛选。",
+            actions: actions
+        )
+    }
+
+    @objc private func handleDidBecomeActive() {
+        guard isViewLoaded else { return }
+        let level = PhotoAuthorizationManager.currentLevel()
+        if level != accessLevel {
+            handleAccessLevel(level)
+        }
+    }
+
+    @objc private func manageLimitedAccessTapped() {
+        PhotoAuthorizationManager.presentLimitedLibraryPicker(from: self)
+    }
+
+    // MARK: - 数据流水线
+
+    private func reloadAll() {
+        guard accessLevel.canReadLibrary else { return }
+        sizeProvider.cancelBatchStatistics()
+        isSizeStatisticsRunning = false
+        setLoading(true)
+
+        repository.fetchItems(filter: filter) { [weak self] _ in
+            guard let self else { return }
+            self.setLoading(false)
+            // 先启动大小统计再刷新列表，避免大小筛选时先闪一下"空结果"
+            self.startSizeStatistics()
+            self.applyVisible()
+            self.validateSelection()
+        }
+    }
+
+    private func applyVisible() {
+        let items = repository.visibleItems(filter: filter, sort: sort)
+        let ids = items.map(\.id)
+
+        visibleIDs = ids
+        updateNavigationTitle()
+        updateEmptyState()
+
+        var snapshot = NSDiffableDataSourceSnapshot<Section, String>()
+        snapshot.appendSections([.main])
+        snapshot.appendItems(ids, toSection: .main)
+        // 统计大小期间列表可能频繁刷新，关掉动画避免来回跳
+        dataSource.apply(snapshot, animatingDifferences: false)
+
+        refreshVisibleSizeLabels()
+    }
+
+    private func startSizeStatistics() {
+        let missingAssets = repository.assetsMissingSize()
+        guard !missingAssets.isEmpty else {
+            progressRow.isHidden = true
+            isSizeStatisticsRunning = false
+            return
+        }
+
+        // 只有筛选或排序真的依赖大小时才显示进度条，否则后台默默补全即可
+        let showsProgress = filter.hasSizeCondition || sort.field == .size
+        isSizeStatisticsRunning = true
+        progressRow.isHidden = !showsProgress
+        progressView.progress = 0
+        progressLabel.text = "正在统计文件大小 0/\(missingAssets.count)"
+        updateEmptyState()
+
+        sizeProvider.startBatchStatistics(for: missingAssets, chunkSize: 100) { [weak self] progress in
+            guard let self else { return }
+
+            self.repository.applySizes(progress.sizes)
+            self.selectionStore.updateSizes(progress.sizes)
+
+            if showsProgress {
+                self.progressView.progress = Float(progress.completed) / Float(max(progress.total, 1))
+                self.progressLabel.text = "正在统计文件大小 \(progress.completed)/\(progress.total)"
+                self.scheduleSizeDrivenRefresh()
+            } else {
+                self.refreshVisibleSizeLabels()
+            }
+            self.updateSelectionBar()
+        } onFinish: { [weak self] in
+            guard let self else { return }
+            self.isSizeStatisticsRunning = false
+            self.progressRow.isHidden = true
+            self.applyVisible()
+            self.updateEmptyState()
+        }
+    }
+
+    private func scheduleSizeDrivenRefresh() {
+        guard !sizeDrivenRefreshScheduled else { return }
+        sizeDrivenRefreshScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self else { return }
+            self.sizeDrivenRefreshScheduled = false
+            self.applyVisible()
+        }
+    }
+
+    /// 后台补到大小后只改文字，不重新加载图片。
+    private func refreshVisibleSizeLabels() {
+        let visibleSet = Set(visibleIDs)
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            guard indexPath.item < visibleIDs.count,
+                  visibleSet.contains(visibleIDs[indexPath.item]),
+                  let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell,
+                  let item = repository.item(withID: visibleIDs[indexPath.item]) else { continue }
+            cell.updateFileSize(item.fileSize)
+        }
+    }
+
+    private func requestSizeIfNeeded(for item: MediaItem) {
+        guard item.fileSize == nil, !sizeRequestsInFlight.contains(item.id) else { return }
+        sizeRequestsInFlight.insert(item.id)
+
+        sizeProvider.requestSize(for: item.asset) { [weak self] id, size in
+            guard let self else { return }
+            self.sizeRequestsInFlight.remove(id)
+            guard let size else { return }
+
+            self.repository.applySizes([id: size])
+            self.selectionStore.updateSizes([id: size])
+            self.refreshVisibleSizeLabels()
+            self.updateSelectionBar()
+        }
+    }
+
+    /// 相册里被删掉的资源要从已选列表里摘掉，否则"完成"会返回失效的 asset。
+    private func validateSelection() {
+        let ids = selectionStore.ids
+        guard !ids.isEmpty else { return }
+
+        let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        var validIDs: Set<String> = []
+        result.enumerateObjects { asset, _, _ in
+            validIDs.insert(asset.localIdentifier)
+        }
+
+        let missing = Set(ids).subtracting(validIDs)
+        if !missing.isEmpty {
+            selectionStore.remove(ids: missing)
+            refreshVisibleSelectionStyles()
+            updateSelectionBar()
+        }
+    }
+
+    // MARK: - 排序 / 筛选
+
+    private func makeSortMenu() -> UIMenu {
+        let fieldActions = SortField.allCases.map { field in
+            UIAction(title: field.title, state: sort.field == field ? .on : .off) { [weak self] _ in
+                self?.changeSort(field: field)
+            }
+        }
+
+        let directionActions = [
+            UIAction(title: sort.field.descendingTitle, state: sort.ascending ? .off : .on) { [weak self] _ in
+                self?.changeSort(ascending: false)
+            },
+            UIAction(title: sort.field.ascendingTitle, state: sort.ascending ? .on : .off) { [weak self] _ in
+                self?.changeSort(ascending: true)
+            }
+        ]
+
+        return UIMenu(title: "排序", children: [
+            UIMenu(title: "", options: .displayInline, children: fieldActions),
+            UIMenu(title: "", options: .displayInline, children: directionActions)
+        ])
+    }
+
+    private func changeSort(field: SortField? = nil, ascending: Bool? = nil) {
+        if let field { sort.field = field }
+        if let ascending { sort.ascending = ascending }
+
+        // UIMenu 创建后是静态的，改完必须重新生成，打勾状态才会动
+        sortBarButtonItem?.menu = makeSortMenu()
+
+        if sort.field == .size, !isSizeStatisticsRunning {
+            startSizeStatistics()
+        }
+        applyVisible()
+
+        let top = CGPoint(x: 0, y: -collectionView.adjustedContentInset.top)
+        collectionView.setContentOffset(top, animated: true)
+    }
+
+    @objc private func filterTapped() {
+        let controller = FilterViewController(filter: filter)
+        controller.onApply = { [weak self] newFilter in
+            guard let self else { return }
+            self.filter = newFilter
+            self.updateFilterButton()
+            self.reloadAll()
+        }
+        controller.modalPresentationStyle = .pageSheet
+        if let sheet = controller.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.prefersGrabberVisible = true
+            sheet.preferredCornerRadius = 16
+        }
+        present(controller, animated: true)
+    }
+
+    private func updateFilterButton() {
+        let iconName = filter.isActive
+            ? "line.3.horizontal.decrease.circle.fill"
+            : "line.3.horizontal.decrease.circle"
+        filterBarButtonItem?.image = UIImage(systemName: iconName)
+        filterBarButtonItem?.tintColor = filter.isActive ? .systemBlue : nil
+        filterBarButtonItem?.accessibilityLabel = filter.isActive ? "筛选（已生效）" : "筛选"
+    }
+
+    private func clearFilter() {
+        filter = MediaFilter()
+        updateFilterButton()
+        reloadAll()
+    }
+
+    // MARK: - 选择
+
+    private func canSelectMore() -> Bool {
+        configuration.maxSelectionCount == 0 || selectionStore.count < configuration.maxSelectionCount
+    }
+
+    private func toggleSelection(id: String) {
+        guard let item = repository.item(withID: id) else { return }
+
+        if selectionStore.contains(id) {
+            selectionStore.deselect(id)
+        } else {
+            guard canSelectMore() else {
+                notifySelectionLimit()
+                return
+            }
+            selectionStore.select(item)
+        }
+        refreshVisibleSelectionStyles()
+        updateSelectionBar()
+    }
+
+    private func refreshVisibleSelectionStyles() {
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            guard indexPath.item < visibleIDs.count,
+                  let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell else { continue }
+            let id = visibleIDs[indexPath.item]
+            cell.updateSelection(index: selectionStore.position(of: id))
+        }
+    }
+
+    private func updateSelectionBar() {
+        let summary = selectionStore.summary()
+        selectionBar.update(count: summary.count,
+                            totalBytes: summary.totalBytes,
+                            unknownSizeCount: summary.unknownCount)
+    }
+
+    private func finishSelection() {
+        let assets = selectionStore.orderedItems.map(\.asset)
+        guard !assets.isEmpty else { return }
+        onFinish?(assets)
+
+        guard configuration.automaticallyDismissOnFinish else { return }
+        closeSelf()
+    }
+
+    @objc private func cancelTapped() {
+        onCancel?()
+        guard configuration.automaticallyDismissOnFinish else { return }
+        closeSelf()
+    }
+
+    private func closeSelf() {
+        if let navigationController, navigationController.viewControllers.first !== self {
+            navigationController.popViewController(animated: true)
+        } else {
+            dismiss(animated: true)
+        }
+    }
+
+    private func notifySelectionLimit() {
+        let now = CACurrentMediaTime()
+        guard now - lastLimitFeedbackTime > 0.8 else { return }
+        lastLimitFeedbackTime = now
+
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        showToast("最多只能选择 \(configuration.maxSelectionCount) 项")
+    }
+
+    private func showToast(_ text: String) {
+        toastView?.removeFromSuperview()
+
+        let container = UIView()
+        container.backgroundColor = UIColor.label.withAlphaComponent(0.88)
+        container.layer.cornerRadius = 14
+        container.alpha = 0
+        container.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = UILabel()
+        label.text = text
+        label.textColor = .systemBackground
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(label)
+
+        view.addSubview(container)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
+            label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -14),
+            label.topAnchor.constraint(equalTo: container.topAnchor, constant: 8),
+            label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -8),
+            container.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            container.bottomAnchor.constraint(equalTo: selectionBar.topAnchor, constant: -12)
+        ])
+
+        toastView = container
+        UIView.animate(withDuration: 0.18, animations: {
+            container.alpha = 1
+        }, completion: { _ in
+            UIView.animate(withDuration: 0.3, delay: 1.4, options: [], animations: {
+                container.alpha = 0
+            }, completion: { _ in
+                container.removeFromSuperview()
+            })
+        })
+    }
+
+    // MARK: - 系统选择器兜底
+
+    private func presentSystemPicker() {
+        var configuration = PHPickerConfiguration(photoLibrary: .shared())
+        configuration.selectionLimit = self.configuration.maxSelectionCount
+        configuration.filter = .any(of: [.images, .videos])
+        configuration.selection = .ordered
+
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    private func showSystemPickerFailure() {
+        let alert = UIAlertController(title: "无法读取所选项目",
+                                      message: "系统选择器没有返回相册资源标识，可能没有相册权限。请到系统设置里授权后重试。",
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "知道了", style: .default))
+        present(alert, animated: true)
+    }
+
+    // MARK: - 其它
+
+    private func setLoading(_ loading: Bool) {
+        isLoading = loading
+        if loading {
+            loadingIndicator.startAnimating()
+            emptyStateView.isHidden = true
+        } else {
+            loadingIndicator.stopAnimating()
+        }
+    }
+
+    private func updateNavigationTitle() {
+        title = "\(filter.type.navigationTitle) (\(visibleIDs.count))"
+    }
+
+    private func updateEmptyState() {
+        let isEmpty = !isLoading && accessLevel.canReadLibrary && visibleIDs.isEmpty && !isSizeStatisticsRunning
+        emptyStateView.isHidden = !isEmpty
+        guard isEmpty else { return }
+
+        let actions: [StatusOverlayView.Action]
+        if filter.isActive {
+            actions = [.init(title: "清除筛选", isPrimary: true) { [weak self] in
+                self?.clearFilter()
+            }]
+        } else {
+            actions = []
+        }
+
+        emptyStateView.configure(
+            icon: "photo.on.rectangle.angled",
+            title: "没有符合条件的照片或视频",
+            message: filter.isActive ? "当前条件：\(filter.summaryText)" : "相册里还没有照片或视频",
+            actions: actions
+        )
+    }
+
+    private func registerLibraryObserver() {
+        PHPhotoLibrary.shared().register(self)
+    }
+
+    private func scheduleReloadAfterLibraryChange() {
+        reloadWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.reloadAll()
+        }
+        reloadWorkItem = workItem
+        // 相册变化经常一次来好几条通知，防抖 0.3 秒只处理最后一次
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: workItem)
+    }
+
+    private var thumbnailTargetSize: CGSize {
+        let itemSize = (collectionView.collectionViewLayout as? UICollectionViewFlowLayout)?.itemSize
+            ?? CGSize(width: 100, height: 100)
+        let scale = max(collectionView.traitCollection.displayScale, 1)
+        return CGSize(width: itemSize.width * scale, height: itemSize.height * scale)
+    }
+
+    private var thumbnailRequestOptions: PHImageRequestOptions {
+        prefetchOptions
+    }
+
+    /// 预加载的 start 和 stop 要传同一份 options，避免取消时匹配不上。
+    private lazy var prefetchOptions: PHImageRequestOptions = {
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .opportunistic
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = true
+        return options
+    }()
+}
+
+// MARK: - UICollectionViewDelegate
+
+extension MediaPickerViewController: UICollectionViewDelegate {
+    public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
+        guard indexPath.item < visibleIDs.count else { return }
+        toggleSelection(id: visibleIDs[indexPath.item])
+    }
+}
+
+// MARK: - 预加载
+
+extension MediaPickerViewController: UICollectionViewDataSourcePrefetching {
+    public func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
+        let assets = indexPaths.compactMap { indexPath -> PHAsset? in
+            guard indexPath.item < visibleIDs.count else { return nil }
+            return repository.item(withID: visibleIDs[indexPath.item])?.asset
+        }
+        guard !assets.isEmpty else { return }
+        imageManager.startCachingImages(for: assets,
+                                       targetSize: thumbnailTargetSize,
+                                       contentMode: .aspectFill,
+                                       options: thumbnailRequestOptions)
+    }
+
+    public func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
+        let assets = indexPaths.compactMap { indexPath -> PHAsset? in
+            guard indexPath.item < visibleIDs.count else { return nil }
+            return repository.item(withID: visibleIDs[indexPath.item])?.asset
+        }
+        guard !assets.isEmpty else { return }
+        imageManager.stopCachingImages(for: assets,
+                                      targetSize: thumbnailTargetSize,
+                                      contentMode: .aspectFill,
+                                      options: thumbnailRequestOptions)
+    }
+}
+
+// MARK: - 滑动多选
+
+extension MediaPickerViewController: SwipeSelectionHandlerDelegate {
+    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, isSelectedAt index: Int) -> Bool {
+        guard index >= 0, index < visibleIDs.count else { return false }
+        return selectionStore.contains(visibleIDs[index])
+    }
+
+    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didBeginAt index: Int) {
+        swipeSnapshot = Set(selectionStore.ids)
+        swipeLastRange = nil
+    }
+
+    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didUpdateRange range: ClosedRange<Int>, selecting: Bool) {
+        applySwipeSelection(range: range, selecting: selecting)
+    }
+
+    func swipeSelectionHandlerDidEnd(_ handler: SwipeSelectionHandler) {
+        swipeLastRange = nil
+        updateSelectionBar()
+    }
+
+    private func applySwipeSelection(range: ClosedRange<Int>, selecting: Bool) {
+        // 反向滑回时，把上一次范围里已经退出当前范围的项恢复成手势开始前的状态
+        if let previous = swipeLastRange {
+            for index in previous where !range.contains(index) {
+                restoreSelection(at: index)
+            }
+        }
+
+        for index in range {
+            guard index >= 0, index < visibleIDs.count else { continue }
+            let id = visibleIDs[index]
+
+            if selecting {
+                guard !selectionStore.contains(id) else { continue }
+                guard canSelectMore() else {
+                    notifySelectionLimit()
+                    break
+                }
+                guard let item = repository.item(withID: id) else { continue }
+                selectionStore.select(item)
+            } else {
+                selectionStore.deselect(id)
+            }
+        }
+
+        swipeLastRange = range
+        refreshVisibleSelectionStyles()
+        updateSelectionBar()
+    }
+
+    private func restoreSelection(at index: Int) {
+        guard index >= 0, index < visibleIDs.count else { return }
+        let id = visibleIDs[index]
+        let shouldBeSelected = swipeSnapshot.contains(id)
+
+        if shouldBeSelected, !selectionStore.contains(id) {
+            if let item = repository.item(withID: id) {
+                selectionStore.select(item)
+            }
+        } else if !shouldBeSelected, selectionStore.contains(id) {
+            selectionStore.deselect(id)
+        }
+    }
+}
+
+// MARK: - 相册变化
+
+extension MediaPickerViewController: PHPhotoLibraryChangeObserver {
+    public func photoLibraryDidChange(_ changeInstance: PHChange) {
+        DispatchQueue.main.async { [weak self] in
+            self?.scheduleReloadAfterLibraryChange()
+        }
+    }
+}
+
+// MARK: - 系统选择器回调
+
+extension MediaPickerViewController: PHPickerViewControllerDelegate {
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+
+        let identifiers = results.compactMap(\.assetIdentifier)
+        guard !identifiers.isEmpty else {
+            if !results.isEmpty {
+                showSystemPickerFailure()
+            }
+            return
+        }
+
+        let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
+        var assetsByID: [String: PHAsset] = [:]
+        fetchResult.enumerateObjects { asset, _, _ in
+            assetsByID[asset.localIdentifier] = asset
+        }
+
+        // 按用户点选顺序返回，fetch 结果的顺序不保证
+        let assets = identifiers.compactMap { assetsByID[$0] }
+        guard !assets.isEmpty else {
+            showSystemPickerFailure()
+            return
+        }
+
+        onFinish?(assets)
+        if configuration.automaticallyDismissOnFinish {
+            closeSelf()
+        }
+    }
+}
