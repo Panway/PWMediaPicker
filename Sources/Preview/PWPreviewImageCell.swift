@@ -3,20 +3,20 @@ import UIKit
 
 /// 预览里的一页图片。
 /// 加载分两步：先出占位图（避免黑屏），再换成屏幕尺寸的大图；用户放大到 1.5 倍以上再升一次高清。
-final class PreviewImageCell: UICollectionViewCell {
-    static let reuseIdentifier = "PreviewImageCell"
+final class PWPreviewImageCell: UICollectionViewCell {
+    static let reuseIdentifier = "PWPreviewImageCell"
 
     /// 单击页面，交给控制器切换工具栏。
     var onSingleTap: (() -> Void)?
 
-    private let zoomScrollView = ZoomScrollView()
+    private let zoomScrollView = PWZoomScrollView()
     private let progressTrackLayer = CAShapeLayer()
     private let progressLayer = CAShapeLayer()
     private let retryButton = UIButton(type: .system)
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
 
-    private var item: MediaItem?
-    private var loader: PreviewImageLoader?
+    private var item: PWMediaItem?
+    private var loader: PWPreviewImageLoader?
     /// 记住传进来的 manager，重试时要复用同一个，否则缓存白建
     private weak var imageManager: PHImageManager?
     private var representedID: String?
@@ -35,7 +35,7 @@ final class PreviewImageCell: UICollectionViewCell {
 
     // MARK: - 外部接口
 
-    func configure(item: MediaItem, imageManager: PHImageManager) {
+    func configure(item: PWMediaItem, imageManager: PHImageManager) {
         self.item = item
         self.imageManager = imageManager
         representedID = item.id
@@ -46,7 +46,7 @@ final class PreviewImageCell: UICollectionViewCell {
         zoomScrollView.clearImage()
 
         if loader == nil || loader?.requestedID != item.id {
-            loader = PreviewImageLoader(imageManager: imageManager)
+            loader = PWPreviewImageLoader(imageManager: imageManager)
         }
         setNeedsLayout()
     }
@@ -93,7 +93,7 @@ final class PreviewImageCell: UICollectionViewCell {
 
     // MARK: - 加载
 
-    private func startLoading(item: MediaItem) {
+    private func startLoading(item: PWMediaItem) {
         guard let loader else { return }
         retryButton.isHidden = true
 
@@ -125,7 +125,7 @@ final class PreviewImageCell: UICollectionViewCell {
                     })
     }
 
-    private func handle(result: PreviewImageLoader.Result, item: MediaItem) {
+    private func handle(result: PWPreviewImageLoader.Result, item: PWMediaItem) {
         // 关键防错位：回调回来时这一页可能已经换成别的资源了
         guard representedID == item.id else { return }
 
@@ -157,7 +157,7 @@ final class PreviewImageCell: UICollectionViewCell {
         retryButton.isHidden = true
         setProgress(0)
         // 重新建一个 loader，走完整的加载流程；manager 沿用同一个，缩略图缓存还能用上
-        loader = PreviewImageLoader(imageManager: imageManager)
+        loader = PWPreviewImageLoader(imageManager: imageManager)
         startLoading(item: item)
     }
 

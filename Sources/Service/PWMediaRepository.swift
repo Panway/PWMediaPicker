@@ -3,24 +3,24 @@ import Photos
 
 /// 数据层：负责从相册拉数据、转成轻量模型、维护文件大小缓存。
 /// 约定：除了 fetchItems 内部，其他方法都只在主线程调用，ViewController 用起来不需要考虑并发。
-public final class MediaRepository {
+public final class PWMediaRepository {
     /// 当前筛选（类型 + 时间段）命中的全部资源，按数据库返回顺序。
-    public private(set) var items: [MediaItem] = []
+    public private(set) var items: [PWMediaItem] = []
 
     private var indexByID: [String: Int] = [:]
     private let workQueue = DispatchQueue(label: "com.mediapicker.repository", qos: .userInitiated)
-    private let fileSizes: FileSizeProvider
+    private let fileSizes: PWFileSizeProvider
 
     /// 每次重新 fetch 就 +1，旧请求回来时发现代号变了就直接丢弃。
     private var fetchGeneration = 0
 
-    public init(fileSizes: FileSizeProvider = .shared) {
+    public init(fileSizes: PWFileSizeProvider = .shared) {
         self.fileSizes = fileSizes
     }
 
     // MARK: - 读取
 
-    public func item(withID id: String) -> MediaItem? {
+    public func item(withID id: String) -> PWMediaItem? {
         guard let index = indexByID[id], index < items.count else { return nil }
         return items[index]
     }
@@ -34,7 +34,7 @@ public final class MediaRepository {
 
     /// 内存里的最后一道流水线：先按大小过滤，再排序。
     /// 类型和时间段在 fetchItems 阶段已经由数据库过滤掉了，这里不再重复判断。
-    public func visibleItems(filter: MediaFilter, sort: MediaSort) -> [MediaItem] {
+    public func visibleItems(filter: PWMediaFilter, sort: PWMediaSort) -> [PWMediaItem] {
         let filtered = items.filter { filter.matchesSize($0.fileSize) }
         return sort.sorted(filtered)
     }
@@ -42,7 +42,7 @@ public final class MediaRepository {
     // MARK: - 写入
 
     /// 在后台读取相册，回到主线程交付结果。
-    public func fetchItems(filter: MediaFilter, completion: @escaping ([MediaItem]) -> Void) {
+    public func fetchItems(filter: PWMediaFilter, completion: @escaping ([PWMediaItem]) -> Void) {
         fetchGeneration += 1
         let generation = fetchGeneration
         let normalizedFilter = filter.normalized()
@@ -54,11 +54,11 @@ public final class MediaRepository {
             let result = PHAsset.fetchAssets(with: options)
 
             // 提前 reserveCapacity，1 万张照片能少几次数组扩容
-            var newItems: [MediaItem] = []
+            var newItems: [PWMediaItem] = []
             newItems.reserveCapacity(result.count)
             result.enumerateObjects { asset, _, _ in
                 let cachedSize = self.fileSizes.cachedSize(for: asset.localIdentifier)
-                newItems.append(MediaItem(asset: asset, fileSize: cachedSize))
+                newItems.append(PWMediaItem(asset: asset, fileSize: cachedSize))
             }
 
             DispatchQueue.main.async {
@@ -83,7 +83,7 @@ public final class MediaRepository {
 
     /// 把筛选条件翻译成 PHFetchOptions。
     /// 类型和时间段能在数据库层过滤就在数据库层做，比拉回内存再筛快一个数量级。
-    public static func makeFetchOptions(for filter: MediaFilter) -> PHFetchOptions {
+    public static func makeFetchOptions(for filter: PWMediaFilter) -> PHFetchOptions {
         let normalized = filter.normalized()
         var predicates: [NSPredicate] = []
 

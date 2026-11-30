@@ -3,7 +3,7 @@ import Foundation
 
 /// 预览页里所有"算一算"的逻辑都集中在这里。
 /// 抽成纯函数是为了能直接在命令行跑断言，不需要起 UI 或模拟器。
-enum PreviewMath {
+enum PWPreviewMath {
 
     // MARK: - 分页
 

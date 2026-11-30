@@ -97,12 +97,12 @@ pod 'PWMediaPicker', :git => 'https://github.com/Panway/PWMediaPicker.git'
 ```swift
 import MediaPicker
 
-var configuration = MediaPickerViewController.Configuration()
+var configuration = PWMediaPickerViewController.Configuration()
 configuration.maxSelectionCount = 9                 // 0 表示不限
 configuration.columnsPerRow = 4                     // 每行几列，默认 4，可填 2...16
-configuration.initialSort = MediaSort(field: .date, ascending: false)
+configuration.initialSort = PWMediaSort(field: .date, ascending: false)
 
-let picker = MediaPickerViewController(configuration: configuration)
+let picker = PWMediaPickerViewController(configuration: configuration)
 picker.onFinish = { assets in
     // 按用户选择顺序返回 PHAsset，后续下载原图由业务方自己决定
     print("选了 \(assets.count) 个")
@@ -132,7 +132,7 @@ present(navigationController, animated: true)
 自定义初始筛选条件：
 
 ```swift
-let filter = MediaFilter(
+let filter = PWMediaFilter(
     type: .video,
     startDate: Calendar.current.date(byAdding: .day, value: -30, to: Date()),
     endDate: Date(),
@@ -161,36 +161,36 @@ configuration.initialFilter = filter
 ├── Package.swift                         包定义，target 的 path 指向 Sources
 ├── Sources/
 │   ├── Model/
-│   │   ├── MediaItem.swift               轻量模型，不持有原图
-│   │   ├── MediaFilter.swift             筛选条件 + 规范化 + 大小匹配
-│   │   ├── MediaSort.swift               排序条件 + 纯函数排序
-│   │   └── SelectionStore.swift          选中状态，列表页与预览页共用
+│   │   ├── PWMediaItem.swift               轻量模型，不持有原图
+│   │   ├── PWMediaFilter.swift             筛选条件 + 规范化 + 大小匹配
+│   │   ├── PWMediaSort.swift               排序条件 + 纯函数排序
+│   │   └── PWSelectionStore.swift          选中状态，列表页与预览页共用
 │   ├── Service/
-│   │   ├── PhotoAuthorizationManager.swift   相册权限四态
-│   │   ├── MediaRepository.swift             fetch + 内存过滤排序
-│   │   └── FileSizeProvider.swift            大小读取、缓存、后台批量统计
+│   │   ├── PWPhotoAuthorizationManager.swift   相册权限四态
+│   │   ├── PWMediaRepository.swift             fetch + 内存过滤排序
+│   │   └── PWFileSizeProvider.swift            大小读取、缓存、后台批量统计
 │   ├── Support/
-│   │   ├── MediaFormatters.swift         时间 / 大小 / 时长格式化
-│   │   └── GridMath.swift                列数与单元格边长的纯函数（可单测）
+│   │   ├── PWMediaFormatters.swift         时间 / 大小 / 时长格式化
+│   │   └── PWGridMath.swift                列数与单元格边长的纯函数（可单测）
 │   ├── Preview/
-│   │   ├── MediaPreviewViewController.swift  预览容器：分页 + 顶底栏 + 播放协调
-│   │   ├── PreviewContext.swift              PreviewContext 与 MediaPreviewDelegate
-│   │   ├── PreviewMath.swift                 页码、缩放、更新规则的纯函数（可单测）
-│   │   ├── PreviewImageCell.swift            图片页
-│   │   ├── PreviewVideoCell.swift            视频页
-│   │   ├── PreviewPlayerCoordinator.swift    全局唯一 AVPlayer
-│   │   ├── ZoomScrollView.swift              缩放、居中、双击
-│   │   ├── PreviewImageLoader.swift          大图请求、取消、高清升级
-│   │   ├── PreviewTopBar.swift               返回、页码、选中圆圈
-│   │   ├── PreviewBottomBar.swift            信息条 + 缩略图条 + 已选栏
-│   │   └── SelectedThumbStrip.swift          已选缩略图条
+│   │   ├── PWMediaPreviewViewController.swift  预览容器：分页 + 顶底栏 + 播放协调
+│   │   ├── PWPreviewContext.swift              预览上下文与 PWMediaPreviewDelegate 协议
+│   │   ├── PWPreviewMath.swift                 页码、缩放、更新规则的纯函数（可单测）
+│   │   ├── PWPreviewImageCell.swift            图片页
+│   │   ├── PWPreviewVideoCell.swift            视频页
+│   │   ├── PWPreviewPlayerCoordinator.swift    全局唯一 AVPlayer
+│   │   ├── PWZoomScrollView.swift              缩放、居中、双击
+│   │   ├── PWPreviewImageLoader.swift          大图请求、取消、高清升级
+│   │   ├── PWPreviewTopBar.swift               返回、页码、选中圆圈
+│   │   ├── PWPreviewBottomBar.swift            信息条 + 缩略图条 + 已选栏
+│   │   └── PWSelectedThumbStrip.swift          已选缩略图条
 │   └── UI/
-│       ├── MediaPickerViewController.swift   主页面，串起整条流水线
-│       ├── MediaPickerCell.swift             网格单元格
-│       ├── FilterViewController.swift        底部筛选面板
-│       ├── SelectionBarView.swift            底部已选栏
-│       ├── StatusOverlayView.swift           空状态 / 权限提示页
-│       └── SwipeSelectionHandler.swift       横向滑动多选
+│       ├── PWMediaPickerViewController.swift   主页面，串起整条流水线
+│       ├── PWMediaPickerCell.swift             网格单元格
+│       ├── PWFilterViewController.swift        底部筛选面板
+│       ├── PWSelectionBarView.swift            底部已选栏
+│       ├── PWStatusOverlayView.swift           空状态 / 权限提示页
+│       └── PWSwipeSelectionHandler.swift       横向滑动多选
 ├── MediaPickerDemo/                      Demo 工程，用本地包引用根目录
 ├── Scripts/logic-check/                  逻辑层自检脚本，不用 XCTest
 ├── MediaPickerPlan.md                    首版任务书
@@ -199,6 +199,12 @@ configuration.initialFilter = filter
 ```
 
 Demo 在 `MediaPickerDemo/`，只依赖公开 API，可以当接入示例看。
+
+### 命名约定
+
+`Sources/` 里的每个类型都带 `PW` 前缀（`PWMediaItem`、`PWSelectionStore`、`PWGridMath`……），文件名与主类型同名。原因是这个库通常被直接拖进宿主工程源码里编译，类名前缀能避免和宿主自己的 `MediaItem`、`FilterViewController` 这类通用名撞车。
+
+**新增类型同样要加 `PW` 前缀**，私有小类也不例外（如 `PWThumbCell`、`PWGradientView`）。模块名 `MediaPicker` 不带前缀，`import MediaPicker` 保持不变。
 
 ## 自测情况
 
@@ -213,16 +219,16 @@ Demo 在 `MediaPickerDemo/`，只依赖公开 API，可以当接入示例看。
 
 ## 几个实现上的取舍
 
-1. 文件大小没有公开 API。`PHAsset` 不暴露大小，这里用 `PHAssetResource` 的 KVC key `fileSize` 读取，收敛在 `FileSizeProvider` 里，读不到就显示 `--`。这是业内常见做法，但属于非公开 key，上架审核和未来系统版本都有风险，商用前请自行评估。
+1. 文件大小没有公开 API。`PHAsset` 不暴露大小，这里用 `PHAssetResource` 的 KVC key `fileSize` 读取，收敛在 `PWFileSizeProvider` 里，读不到就显示 `--`。这是业内常见做法，但属于非公开 key，上架审核和未来系统版本都有风险，商用前请自行评估。
 2. 大小统一按十进制：1 MB = 1,000,000 字节，和系统「照片」App、`ByteCountFormatter.file` 一致。筛选 10–100 MB 与界面显示的数字能对上。
-3. 类型和时间段在数据库层过滤（`PHFetchOptions.predicate`）；大小和时长排序只能在内存里做，所以列表用轻量模型 `MediaItem`，不持有图片数据。
+3. 类型和时间段在数据库层过滤（`PHFetchOptions.predicate`）；大小和时长排序只能在内存里做，所以列表用轻量模型 `PWMediaItem`，不持有图片数据。
 4. 排序规则写在一个纯函数里：大小未知永远排最后；图片没有时长，按时长排序时无论正序倒序都排在视频后面；主字段相等时按创建时间倒序、再用 id 兜底，保证列表稳定不闪动。
 5. 滑动多选只在横向起手时接管手势，纵向仍然交给列表滚动。手指靠近上下边缘 60pt 时用 `CADisplayLink` 持续滚动，滚动过程中按手指位置重新计算区间。
-6. 筛选和排序不会清空已选项。被条件过滤掉的已选项仍然保留在 `SelectionStore` 里，底部栏显示的是总选中数量。取回 asset 时用 `PHAsset.fetchAssets(withLocalIdentifiers:)` 而不是查筛选结果，否则会漏返回。
-7. 选中状态只有一个来源 `SelectionStore`，列表页和预览页订阅同一份通知，所以预览里选中、返回列表后序号和总大小自动一致，不需要额外的同步代码。
-8. 预览的页码、aspect-fit 尺寸、双击倍率、删除后跳转规则都抽成 `PreviewMath` 里的纯函数，能直接跑断言，不用起界面。
+6. 筛选和排序不会清空已选项。被条件过滤掉的已选项仍然保留在 `PWSelectionStore` 里，底部栏显示的是总选中数量。取回 asset 时用 `PHAsset.fetchAssets(withLocalIdentifiers:)` 而不是查筛选结果，否则会漏返回。
+7. 选中状态只有一个来源 `PWSelectionStore`，列表页和预览页订阅同一份通知，所以预览里选中、返回列表后序号和总大小自动一致，不需要额外的同步代码。
+8. 预览的页码、aspect-fit 尺寸、双击倍率、删除后跳转规则都抽成 `PWPreviewMath` 里的纯函数，能直接跑断言，不用起界面。
 9. 视频音频用 `.ambient` 会话：跟随系统静音开关，且不打断用户正在听的音乐。翻页、切后台、关闭预览都会停掉播放器。
-10. 网格列数只认 `columnsPerRow`，宽屏再按 100pt 目标自动补列——iPad 上死守 4 列会把格子拉成 250pt 的大方块。反过来的极端情况（配 16 列）由 44pt 最小可点边长兜住。列数和边长的计算在 `GridMath` 里，是纯函数，能离线跑断言。
+10. 网格列数只认 `columnsPerRow`，宽屏再按 100pt 目标自动补列——iPad 上死守 4 列会把格子拉成 250pt 的大方块。反过来的极端情况（配 16 列）由 44pt 最小可点边长兜住。列数和边长的计算在 `PWGridMath` 里，是纯函数，能离线跑断言。
 
 ## 已知限制
 

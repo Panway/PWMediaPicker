@@ -2,7 +2,7 @@ import Foundation
 import Photos
 
 /// 顶部筛选的媒体类型。
-public enum MediaTypeFilter: Int, CaseIterable {
+public enum PWMediaTypeFilter: Int, CaseIterable {
     case all
     case image
     case video
@@ -29,7 +29,7 @@ public enum MediaTypeFilter: Int, CaseIterable {
 }
 
 /// 时间段快捷选项。
-public enum MediaDateQuickRange: Int, CaseIterable {
+public enum PWMediaDateQuickRange: Int, CaseIterable {
     case all
     case today
     case last7Days
@@ -72,7 +72,7 @@ public enum MediaDateQuickRange: Int, CaseIterable {
 }
 
 /// 文件大小单位。统一使用十进制：1 MB = 1,000,000 字节，和系统"照片"App、ByteCountFormatter 的 .file 风格一致。
-public enum MediaSizeUnit: Int, CaseIterable {
+public enum PWMediaSizeUnit: Int, CaseIterable {
     case megabyte
     case gigabyte
 
@@ -92,7 +92,7 @@ public enum MediaSizeUnit: Int, CaseIterable {
 }
 
 /// 文件大小快捷选项，10–100 MB 就是验收标准里那条。
-public enum MediaSizeQuickRange: Int, CaseIterable {
+public enum PWMediaSizeQuickRange: Int, CaseIterable {
     case all
     case under10MB
     case from10To100MB
@@ -120,8 +120,8 @@ public enum MediaSizeQuickRange: Int, CaseIterable {
 }
 
 /// 一组筛选条件。类型和时间段交给 Photos 在数据库层过滤，大小条件在内存里过滤。
-public struct MediaFilter: Equatable {
-    public var type: MediaTypeFilter
+public struct PWMediaFilter: Equatable {
+    public var type: PWMediaTypeFilter
     /// 开始时间，nil 表示不限。
     public var startDate: Date?
     /// 结束时间，nil 表示不限。规范化后会落在当天 23:59:59。
@@ -131,7 +131,7 @@ public struct MediaFilter: Equatable {
     /// 最大字节数，nil 表示不限。
     public var maxSize: Int64?
 
-    public init(type: MediaTypeFilter = .all,
+    public init(type: PWMediaTypeFilter = .all,
                 startDate: Date? = nil,
                 endDate: Date? = nil,
                 minSize: Int64? = nil,
@@ -154,7 +154,7 @@ public struct MediaFilter: Equatable {
 
     /// 把日期对齐到整天、修正起止颠倒、修正最小值大于最大值。
     /// 这个方法必须幂等：重复规范化不能改坏已经处理过的日期。
-    public func normalized(calendar: Calendar = .current) -> MediaFilter {
+    public func normalized(calendar: Calendar = .current) -> PWMediaFilter {
         var result = self
 
         if let start = result.startDate {
@@ -188,14 +188,14 @@ public struct MediaFilter: Equatable {
         var parts: [String] = []
         if type != .all { parts.append(type.title) }
         if let startDate, let endDate {
-            parts.append("\(MediaFormatters.shortDateText(startDate)) – \(MediaFormatters.shortDateText(endDate))")
+            parts.append("\(PWMediaFormatters.shortDateText(startDate)) – \(PWMediaFormatters.shortDateText(endDate))")
         } else if let startDate {
-            parts.append("\(MediaFormatters.shortDateText(startDate)) 之后")
+            parts.append("\(PWMediaFormatters.shortDateText(startDate)) 之后")
         } else if let endDate {
-            parts.append("\(MediaFormatters.shortDateText(endDate)) 之前")
+            parts.append("\(PWMediaFormatters.shortDateText(endDate)) 之前")
         }
         if hasSizeCondition {
-            parts.append(MediaFormatters.sizeRangeText(min: minSize, max: maxSize))
+            parts.append(PWMediaFormatters.sizeRangeText(min: minSize, max: maxSize))
         }
         return parts.isEmpty ? "无筛选" : parts.joined(separator: " · ")
     }

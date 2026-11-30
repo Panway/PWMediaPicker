@@ -3,11 +3,11 @@ import UIKit
 
 /// 预览页底部三件套：信息条、已选缩略图条、已选数量与完成按钮。
 /// 已选数量为 0 时缩略图条整条收起，不占位置。
-final class PreviewBottomBar: UIView {
+final class PWPreviewBottomBar: UIView {
 
     var onFinish: (() -> Void)?
 
-    private(set) var thumbStrip: SelectedThumbStrip!
+    private(set) var thumbStrip: PWSelectedThumbStrip!
 
     private let infoLabel = UILabel()
     private let countLabel = UILabel()
@@ -20,7 +20,7 @@ final class PreviewBottomBar: UIView {
 
     init(imageManager: PHImageManager) {
         super.init(frame: .zero)
-        thumbStrip = SelectedThumbStrip(imageManager: imageManager)
+        thumbStrip = PWSelectedThumbStrip(imageManager: imageManager)
         setupViews()
     }
 
@@ -43,7 +43,7 @@ final class PreviewBottomBar: UIView {
         if count == 0 {
             detailLabel.text = "点右上角圆圈选择"
         } else {
-            var text = "共 \(MediaFormatters.byteText(totalBytes))"
+            var text = "共 \(PWMediaFormatters.byteText(totalBytes))"
             if unknownSizeCount > 0 {
                 text += " · \(unknownSizeCount) 个大小未知"
             }

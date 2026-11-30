@@ -2,7 +2,7 @@ import Foundation
 
 /// 选中状态变化的观察者。
 /// 列表页和预览页都订阅它，两边就不用互相调用同步方法，状态永远一致。
-protocol SelectionStoreObserver: AnyObject {
+protocol PWSelectionStoreObserver: AnyObject {
     /// - Parameters:
     ///   - changedIDs: 本次状态发生变化的 id 集合
     ///   - orderChanged: 为 true 表示所有已选项的序号都可能变了（删除中间项会导致后面全部前移）
@@ -13,7 +13,7 @@ protocol SelectionStoreObserver: AnyObject {
 ///
 /// 为什么不用 collectionView.indexPathsForSelectedItems：
 /// 筛选、排序之后 indexPath 会整体变化，只有 localIdentifier 是不变的。
-final class SelectionStore {
+final class PWSelectionStore {
     enum ToggleResult {
         case selected
         case deselected
@@ -104,17 +104,17 @@ final class SelectionStore {
 
     // MARK: - 观察者
 
-    func addObserver(_ observer: SelectionStoreObserver) {
+    func addObserver(_ observer: PWSelectionStoreObserver) {
         observers.add(observer)
     }
 
-    func removeObserver(_ observer: SelectionStoreObserver) {
+    func removeObserver(_ observer: PWSelectionStoreObserver) {
         observers.remove(observer)
     }
 
     private func notify(changed: Set<String>, orderChanged: Bool) {
         // allObjects 会返回被释放前的快照，这里只处理仍然存活的观察者
-        for case let observer as SelectionStoreObserver in observers.allObjects {
+        for case let observer as PWSelectionStoreObserver in observers.allObjects {
             observer.selectionDidChange(changedIDs: changed, orderChanged: orderChanged)
         }
     }

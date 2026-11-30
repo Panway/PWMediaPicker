@@ -5,7 +5,7 @@ import CoreGraphics
 /// 抽成纯函数有两个原因：
 /// 1. 规则集中在一处，列表页只负责把算出来的值塞给 layout；
 /// 2. 不依赖 UIKit，可以进逻辑自检脚本跑断言。
-enum GridMath {
+enum PWGridMath {
 
     /// 配置允许的最小列数。1 列等于列表，组件不提供服务。
     static let minColumns = 2

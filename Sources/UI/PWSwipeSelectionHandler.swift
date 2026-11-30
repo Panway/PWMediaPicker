@@ -1,19 +1,19 @@
 import UIKit
 
-protocol SwipeSelectionHandlerDelegate: AnyObject {
+protocol PWSwipeSelectionHandlerDelegate: AnyObject {
     /// 手势开始时查询起点单元格是否已选，用来决定这一整段是"选中"还是"取消选中"。
-    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, isSelectedAt index: Int) -> Bool
-    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didBeginAt index: Int)
+    func swipeSelectionHandler(_ handler: PWSwipeSelectionHandler, isSelectedAt index: Int) -> Bool
+    func swipeSelectionHandler(_ handler: PWSwipeSelectionHandler, didBeginAt index: Int)
     /// 每次都给出完整的 anchor...current 区间，由外部统一应用选择模式，避免快速滑动漏选。
-    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didUpdateRange range: ClosedRange<Int>, selecting: Bool)
-    func swipeSelectionHandlerDidEnd(_ handler: SwipeSelectionHandler)
+    func swipeSelectionHandler(_ handler: PWSwipeSelectionHandler, didUpdateRange range: ClosedRange<Int>, selecting: Bool)
+    func swipeSelectionHandlerDidEnd(_ handler: PWSwipeSelectionHandler)
 }
 
 /// 横向滑动多选。
 /// 实现要点：只在横向起手时接管手势，纵向滑动仍然交给 collectionView 自己滚动；
 /// 手指靠近上下边缘时用 CADisplayLink 持续滚动，滚动过程中按手指位置重新计算选中区间。
-final class SwipeSelectionHandler: NSObject, UIGestureRecognizerDelegate {
-    weak var delegate: SwipeSelectionHandlerDelegate?
+final class PWSwipeSelectionHandler: NSObject, UIGestureRecognizerDelegate {
+    weak var delegate: PWSwipeSelectionHandlerDelegate?
 
     private weak var collectionView: UICollectionView?
     private lazy var panGesture = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))

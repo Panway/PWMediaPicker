@@ -3,7 +3,7 @@ import UIKit
 
 /// 一张预览大图的加载器，每个图片页持有一个。
 /// 把"请求、取消、防错位、高清升级只做一次"这些容易写错的部分收在一处。
-final class PreviewImageLoader {
+final class PWPreviewImageLoader {
 
     /// 加载结果。全部在主线程回调，调用方不用再切线程。
     struct Result {
@@ -76,7 +76,7 @@ final class PreviewImageLoader {
         options.resizeMode = .exact
         options.isNetworkAccessAllowed = true
 
-        let target = PreviewMath.highQualityTargetSize(pixelWidth: asset.pixelWidth,
+        let target = PWPreviewMath.highQualityTargetSize(pixelWidth: asset.pixelWidth,
                                                        pixelHeight: asset.pixelHeight)
         imageManager.requestImage(for: asset,
                                   targetSize: target,

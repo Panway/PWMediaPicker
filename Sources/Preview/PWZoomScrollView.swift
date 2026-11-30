@@ -2,7 +2,7 @@ import UIKit
 
 /// 单张图片的缩放容器。
 /// 规格来自任务书 14.3：捏合 1–4 倍、双击放大/还原、缩小时居中、复用时复位。
-final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
+final class PWZoomScrollView: UIScrollView, UIScrollViewDelegate {
 
     let imageView = UIImageView()
 
@@ -93,7 +93,7 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
 
     private func layoutImage() {
         guard let image = imageView.image, bounds.width > 0, bounds.height > 0 else { return }
-        let fitted = PreviewMath.aspectFitSize(imageSize: image.size, in: bounds.size)
+        let fitted = PWPreviewMath.aspectFitSize(imageSize: image.size, in: bounds.size)
         guard fitted.width > 0, fitted.height > 0 else { return }
 
         imageView.frame = CGRect(origin: .zero, size: fitted)
@@ -137,14 +137,14 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
             return
         }
         guard let image = imageView.image else { return }
-        let target = PreviewMath.doubleTapZoomScale(imageSize: image.size,
+        let target = PWPreviewMath.doubleTapZoomScale(imageSize: image.size,
                                                     in: bounds.size,
                                                     maximumZoomScale: maximumZoomScale)
         guard target > minimumZoomScale else { return }
 
         // 用 imageView 坐标系取点，换算成缩放后的内容区域
         let point = gesture.location(in: imageView)
-        let rect = PreviewMath.doubleTapZoomRect(tapPoint: point,
+        let rect = PWPreviewMath.doubleTapZoomRect(tapPoint: point,
                                                  zoomScale: target,
                                                  bounds: bounds.size,
                                                  contentSize: imageView.bounds.size)

@@ -20,13 +20,13 @@ echo "编译逻辑层..."
 set +e
 swiftc -O \
     -o "$OUTPUT" \
-    Sources/Model/MediaSort.swift \
-    Sources/Model/MediaFilter.swift \
-    Sources/Model/MediaItem.swift \
-    Sources/Model/SelectionStore.swift \
-    Sources/Support/MediaFormatters.swift \
-    Sources/Support/GridMath.swift \
-    Sources/Preview/PreviewMath.swift \
+    Sources/Model/PWMediaSort.swift \
+    Sources/Model/PWMediaFilter.swift \
+    Sources/Model/PWMediaItem.swift \
+    Sources/Model/PWSelectionStore.swift \
+    Sources/Support/PWMediaFormatters.swift \
+    Sources/Support/PWGridMath.swift \
+    Sources/Preview/PWPreviewMath.swift \
     Scripts/logic-check/main.swift \
     -framework Photos \
     > "$LOG" 2>&1

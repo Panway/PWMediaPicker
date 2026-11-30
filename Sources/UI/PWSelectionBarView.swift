@@ -1,7 +1,7 @@
 import UIKit
 
 /// 底部已选栏：左边"预览"，中间数量 + 总大小，右边"完成"。
-final class SelectionBarView: UIView {
+final class PWSelectionBarView: UIView {
     var onDone: (() -> Void)?
     /// 点"预览"，只预览已选项。
     var onPreview: (() -> Void)?
@@ -29,7 +29,7 @@ final class SelectionBarView: UIView {
         if count == 0 {
             detailLabel.text = "点选，或按住横向滑动连续多选"
         } else {
-            var detail = "共 \(MediaFormatters.byteText(totalBytes))"
+            var detail = "共 \(PWMediaFormatters.byteText(totalBytes))"
             if unknownSizeCount > 0 {
                 detail += " · \(unknownSizeCount) 个大小未知"
             }

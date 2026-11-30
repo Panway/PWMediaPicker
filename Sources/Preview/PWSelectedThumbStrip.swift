@@ -2,7 +2,7 @@ import Photos
 import UIKit
 
 /// 已选缩略图条里的一项，只描述怎么显示，数据由外部算好。
-struct SelectedThumbItem {
+struct PWSelectedThumbItem {
     let id: String
     let asset: PHAsset
     let isVideo: Bool
@@ -16,12 +16,12 @@ struct SelectedThumbItem {
 
 /// 预览页底部横向滚动的已选缩略图条。
 /// 点某一项跳到那一页；当前项加白框；不在预览范围内的项置灰。
-final class SelectedThumbStrip: UIView {
+final class PWSelectedThumbStrip: UIView {
 
     var onSelect: ((String) -> Void)?
 
     private let collectionView: UICollectionView
-    private var items: [SelectedThumbItem] = []
+    private var items: [PWSelectedThumbItem] = []
     private weak var imageManager: PHImageManager?
 
     private static let cellSide: CGFloat = 48
@@ -49,7 +49,7 @@ final class SelectedThumbStrip: UIView {
 
     // MARK: - 外部接口
 
-    func update(items: [SelectedThumbItem]) {
+    func update(items: [PWSelectedThumbItem]) {
         self.items = items
         collectionView.reloadData()
 
@@ -75,7 +75,7 @@ final class SelectedThumbStrip: UIView {
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.dataSource = self
         collectionView.delegate = self
-        collectionView.register(ThumbCell.self, forCellWithReuseIdentifier: ThumbCell.reuseIdentifier)
+        collectionView.register(PWThumbCell.self, forCellWithReuseIdentifier: PWThumbCell.reuseIdentifier)
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(collectionView)
 
@@ -88,14 +88,14 @@ final class SelectedThumbStrip: UIView {
     }
 }
 
-extension SelectedThumbStrip: UICollectionViewDataSource, UICollectionViewDelegate {
+extension PWSelectedThumbStrip: UICollectionViewDataSource, UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         items.count
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: ThumbCell.reuseIdentifier,
-                                                      for: indexPath) as! ThumbCell
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PWThumbCell.reuseIdentifier,
+                                                      for: indexPath) as! PWThumbCell
         let item = items[indexPath.item]
         cell.configure(item: item, imageManager: imageManager)
         return cell
@@ -112,8 +112,8 @@ extension SelectedThumbStrip: UICollectionViewDataSource, UICollectionViewDelega
 }
 
 /// 缩略图条里的一格。
-private final class ThumbCell: UICollectionViewCell {
-    static let reuseIdentifier = "ThumbCell"
+private final class PWThumbCell: UICollectionViewCell {
+    static let reuseIdentifier = "PWThumbCell"
 
     private let imageView = UIImageView()
     private let videoBadge = UIImageView()
@@ -132,7 +132,7 @@ private final class ThumbCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(item: SelectedThumbItem, imageManager: PHImageManager?) {
+    func configure(item: PWSelectedThumbItem, imageManager: PHImageManager?) {
         representedID = item.id
         layer.borderWidth = item.isCurrent ? 2 : 0
         layer.borderColor = UIColor.white.cgColor

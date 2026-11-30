@@ -164,10 +164,10 @@ final class ViewController: UIViewController {
     // MARK: - 打开选择器
 
     @objc private func openPicker() {
-        var configuration = MediaPickerViewController.Configuration()
+        var configuration = PWMediaPickerViewController.Configuration()
         configuration.maxSelectionCount = maxSelectionValues[maxSelectionControl.selectedSegmentIndex]
 
-        let picker = MediaPickerViewController(configuration: configuration)
+        let picker = PWMediaPickerViewController(configuration: configuration)
         picker.onFinish = { [weak self] assets in
             self?.renderResults(assets)
         }
@@ -229,7 +229,7 @@ final class ViewController: UIViewController {
         titleLabel.font = .systemFont(ofSize: 14, weight: .medium)
         var title = isVideo ? "视频" : "图片"
         if isVideo {
-            title += " · \(MediaFormatters.durationText(asset.duration))"
+            title += " · \(PWMediaFormatters.durationText(asset.duration))"
         }
         titleLabel.text = title
 
@@ -238,9 +238,9 @@ final class ViewController: UIViewController {
         detailLabel.textColor = .secondaryLabel
         detailLabel.numberOfLines = 0
 
-        let dateText = asset.creationDate.map(MediaFormatters.dateText(for:)) ?? "时间未知"
-        let size = FileSizeProvider.shared.cachedSize(for: asset.localIdentifier)
-        let sizeText = MediaFormatters.byteText(size)
+        let dateText = asset.creationDate.map(PWMediaFormatters.dateText(for:)) ?? "时间未知"
+        let size = PWFileSizeProvider.shared.cachedSize(for: asset.localIdentifier)
+        let sizeText = PWMediaFormatters.byteText(size)
         detailLabel.text = "\(dateText) · \(sizeText)"
 
         textStack.addArrangedSubview(titleLabel)

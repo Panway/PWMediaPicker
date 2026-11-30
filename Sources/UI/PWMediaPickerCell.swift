@@ -5,8 +5,8 @@ import UIKit
 /// 布局：左上角视频时长（仅视频），右上角选中圆圈/序号，底部渐变遮罩上两行小字（时间、大小）。
 ///
 /// 点击分工：右上角圆圈只切换选中，其余区域由 collectionView 的 didSelectItemAt 接管，用来进预览。
-final class MediaPickerCell: UICollectionViewCell {
-    static let reuseIdentifier = "MediaPickerCell"
+final class PWMediaPickerCell: UICollectionViewCell {
+    static let reuseIdentifier = "PWMediaPickerCell"
 
     /// 格子的信息密度，按宽度切三档：
     /// - `full`：3 列及以下（≥108pt），完整日期带年份，时长徽标带播放图标
@@ -19,11 +19,11 @@ final class MediaPickerCell: UICollectionViewCell {
         case narrow
     }
 
-    /// 点右上角圆圈时回调，由控制器转给 SelectionStore。
+    /// 点右上角圆圈时回调，由控制器转给 PWSelectionStore。
     var onToggleSelect: (() -> Void)?
 
     private let imageView = UIImageView()
-    private let gradientView = GradientView()
+    private let gradientView = PWGradientView()
     private let dateLabel = UILabel()
     private let sizeLabel = UILabel()
 
@@ -32,7 +32,7 @@ final class MediaPickerCell: UICollectionViewCell {
     private let durationLabel = UILabel()
     private let liveBadge = UILabel()
 
-    private let selectionButton = SelectionHitButton(type: .custom)
+    private let selectionButton = PWSelectionHitButton(type: .custom)
     private let selectionIndexLabel = UILabel()
     private let selectedOverlay = UIView()
     /// 供无障碍自定义操作读取当前状态
@@ -76,7 +76,7 @@ final class MediaPickerCell: UICollectionViewCell {
 
     // MARK: - 外部接口
 
-    func configure(item: MediaItem, selectionIndex: Int?, imageManager: PHImageManager, displayScale: CGFloat) {
+    func configure(item: PWMediaItem, selectionIndex: Int?, imageManager: PHImageManager, displayScale: CGFloat) {
         representedAssetID = item.id
 
         // 日期文案取决于格子宽度（宽格子带年份、窄格子只留月日），换项时先作废缓存的档位标记
@@ -86,13 +86,13 @@ final class MediaPickerCell: UICollectionViewCell {
         dateTextStyle = nil
         updateDateTextIfNeeded()
         updateBadgeVisibility()
-        sizeLabel.text = MediaFormatters.byteText(item.fileSize)
+        sizeLabel.text = PWMediaFormatters.byteText(item.fileSize)
 
-        durationLabel.text = MediaFormatters.durationText(item.duration)
+        durationLabel.text = PWMediaFormatters.durationText(item.duration)
 
         updateSelection(index: selectionIndex)
         isAccessibilityElement = true
-        accessibilityLabel = MediaFormatters.accessibilityText(for: item)
+        accessibilityLabel = PWMediaFormatters.accessibilityText(for: item)
         accessibilityTraits = .button
 
         loadThumbnail(for: item.asset, imageManager: imageManager, displayScale: displayScale)
@@ -123,7 +123,7 @@ final class MediaPickerCell: UICollectionViewCell {
 
     /// 后台补算出文件大小后，只改文字，不动图片。
     func updateFileSize(_ bytes: Int64?) {
-        sizeLabel.text = MediaFormatters.byteText(bytes)
+        sizeLabel.text = PWMediaFormatters.byteText(bytes)
     }
 
     override func prepareForReuse() {
@@ -202,7 +202,7 @@ final class MediaPickerCell: UICollectionViewCell {
         liveBadge.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(liveBadge)
 
-        // 视觉上 22×22 的圆圈，热区靠 SelectionHitButton 向左下扩到 44×44
+        // 视觉上 22×22 的圆圈，热区靠 PWSelectionHitButton 向左下扩到 44×44
         selectionButton.backgroundColor = UIColor.black.withAlphaComponent(0.25)
         selectionButton.layer.cornerRadius = 11
         selectionButton.layer.borderColor = UIColor.white.withAlphaComponent(0.95).cgColor
@@ -345,11 +345,11 @@ final class MediaPickerCell: UICollectionViewCell {
         }
         switch style {
         case .full:
-            dateLabel.text = MediaFormatters.dateText(for: date)
+            dateLabel.text = PWMediaFormatters.dateText(for: date)
         case .compact:
-            dateLabel.text = MediaFormatters.compactDateText(for: date)
+            dateLabel.text = PWMediaFormatters.compactDateText(for: date)
         case .narrow:
-            dateLabel.text = MediaFormatters.monthDayText(for: date)
+            dateLabel.text = PWMediaFormatters.monthDayText(for: date)
         }
     }
 
@@ -413,7 +413,7 @@ final class MediaPickerCell: UICollectionViewCell {
 
 /// 视觉只有 22×22，但热区向左、向下各扩 22pt，手指更容易点中。
 /// 不向上和向右扩，是为了不盖住相邻格子、也不压到底部的时间/大小文字。
-private final class SelectionHitButton: UIButton {
+private final class PWSelectionHitButton: UIButton {
     private let hitInset: CGFloat = 22
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -422,7 +422,7 @@ private final class SelectionHitButton: UIButton {
 }
 
 /// 底部渐变遮罩，用独立的 layer，避免手写 CAGradientLayer 的 frame 同步。
-private final class GradientView: UIView {
+private final class PWGradientView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
 
     override init(frame: CGRect) {

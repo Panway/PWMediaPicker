@@ -4,10 +4,10 @@ import UIKit
 
 /// 图片 / 视频选择器主页面。
 /// 用法（最简单）：
-///     let picker = MediaPickerViewController()
+///     let picker = PWMediaPickerViewController()
 ///     picker.onFinish = { assets in ... }
 ///     present(UINavigationController(rootViewController: picker), animated: true)
-public final class MediaPickerViewController: UIViewController {
+public final class PWMediaPickerViewController: UIViewController {
 
     /// 可配置项，全部有默认值，不传也能跑。
     public struct Configuration {
@@ -19,16 +19,16 @@ public final class MediaPickerViewController: UIViewController {
         /// 保证单元格边长不小于 100pt，否则会被拉成大方块。想要更多列就把这个值调大。
         public var columnsPerRow: Int
         /// 打开时的筛选条件。
-        public var initialFilter: MediaFilter
+        public var initialFilter: PWMediaFilter
         /// 打开时的排序条件。
-        public var initialSort: MediaSort
+        public var initialSort: PWMediaSort
         /// 点"完成"或"取消"后是否自动关闭页面。
         public var automaticallyDismissOnFinish: Bool
 
         public init(maxSelectionCount: Int = 0,
                     columnsPerRow: Int = 4,
-                    initialFilter: MediaFilter = MediaFilter(),
-                    initialSort: MediaSort = MediaSort(),
+                    initialFilter: PWMediaFilter = PWMediaFilter(),
+                    initialSort: PWMediaSort = PWMediaSort(),
                     automaticallyDismissOnFinish: Bool = true) {
             self.maxSelectionCount = maxSelectionCount
             self.columnsPerRow = columnsPerRow
@@ -48,25 +48,25 @@ public final class MediaPickerViewController: UIViewController {
     }
 
     private let configuration: Configuration
-    private var filter: MediaFilter
-    private var sort: MediaSort
-    private var accessLevel: PhotoAccessLevel = .notDetermined
+    private var filter: PWMediaFilter
+    private var sort: PWMediaSort
+    private var accessLevel: PWPhotoAccessLevel = .notDetermined
 
-    private let repository = MediaRepository()
+    private let repository = PWMediaRepository()
     /// 选中状态的唯一来源，预览页会拿到同一个实例。
-    private let selectionStore = SelectionStore()
+    private let selectionStore = PWSelectionStore()
     private let imageManager = PHCachingImageManager()
-    private let sizeProvider = FileSizeProvider.shared
+    private let sizeProvider = PWFileSizeProvider.shared
 
     /// 当前正在展示的预览页，相册变化时要推新数据给它。
-    private weak var previewController: MediaPreviewViewController?
+    private weak var previewController: PWMediaPreviewViewController?
     /// 预览页关闭时停留在哪一项，回来要滚到那一格。
     private var pendingPreviewFocusID: String?
     /// 打开预览时用的模式，相册变化重建数据要按同样的规则来。
-    private var previewMode: PreviewContext.Mode = .all
+    private var previewMode: PWPreviewContext.Mode = .all
     /// 曾经见过、但已经不在当前筛选结果里的资源。
     /// 用户改筛选条件后，之前选中的项会从 repository 消失，靠这个缓存还能查到它的 asset 和大小。
-    private var archivedItems: [String: MediaItem] = [:]
+    private var archivedItems: [String: PWMediaItem] = [:]
 
     private lazy var collectionView: UICollectionView = makeCollectionView()
     private var dataSource: UICollectionViewDiffableDataSource<Section, String>!
@@ -82,15 +82,15 @@ public final class MediaPickerViewController: UIViewController {
     private let progressRow = UIView()
     private let progressView = UIProgressView(progressViewStyle: .default)
     private let progressLabel = UILabel()
-    private let selectionBar = SelectionBarView()
-    private let emptyStateView = StatusOverlayView()
-    private let permissionOverlay = StatusOverlayView()
+    private let selectionBar = PWSelectionBarView()
+    private let emptyStateView = PWStatusOverlayView()
+    private let permissionOverlay = PWStatusOverlayView()
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
 
     private var sortBarButtonItem: UIBarButtonItem?
     private var filterBarButtonItem: UIBarButtonItem?
 
-    private var swipeHandler: SwipeSelectionHandler?
+    private var swipeHandler: PWSwipeSelectionHandler?
     private var swipeSnapshot: Set<String> = []
     private var swipeLastRange: ClosedRange<Int>?
 
@@ -324,7 +324,7 @@ public final class MediaPickerViewController: UIViewController {
         view.contentInsetAdjustmentBehavior = .never
         view.allowsMultipleSelection = false
         view.keyboardDismissMode = .onDrag
-        view.register(MediaPickerCell.self, forCellWithReuseIdentifier: MediaPickerCell.reuseIdentifier)
+        view.register(PWMediaPickerCell.self, forCellWithReuseIdentifier: PWMediaPickerCell.reuseIdentifier)
         view.delegate = self
         view.prefetchDataSource = self
         return view
@@ -332,7 +332,7 @@ public final class MediaPickerViewController: UIViewController {
 
     private func setupDataSource() {
         dataSource = UICollectionViewDiffableDataSource<Section, String>(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: MediaPickerCell.reuseIdentifier, for: indexPath) as! MediaPickerCell
+            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PWMediaPickerCell.reuseIdentifier, for: indexPath) as! PWMediaPickerCell
             guard let self, let item = self.repository.item(withID: id) else { return cell }
 
             cell.configure(item: item,
@@ -352,15 +352,15 @@ public final class MediaPickerViewController: UIViewController {
     }
 
     private func setupSwipeHandler() {
-        let handler = SwipeSelectionHandler(collectionView: collectionView)
+        let handler = PWSwipeSelectionHandler(collectionView: collectionView)
         handler.delegate = self
         swipeHandler = handler
     }
 
     private func updateGridMetrics(width: CGFloat) {
         let spacing: CGFloat = 2
-        let columns = GridMath.columns(configured: configuration.columnsPerRow, width: width, spacing: spacing)
-        let itemWidth = GridMath.itemWidth(width: width, columns: columns, spacing: spacing)
+        let columns = PWGridMath.columns(configured: configuration.columnsPerRow, width: width, spacing: spacing)
+        let itemWidth = PWGridMath.itemWidth(width: width, columns: columns, spacing: spacing)
 
         if let layout = collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
             layout.itemSize = CGSize(width: itemWidth, height: itemWidth)
@@ -373,12 +373,12 @@ public final class MediaPickerViewController: UIViewController {
     // MARK: - 权限
 
     private func requestAccessAndLoad() {
-        let level = PhotoAuthorizationManager.currentLevel()
+        let level = PWPhotoAuthorizationManager.currentLevel()
         accessLevel = level
 
         if level == .notDetermined {
             setLoading(true)
-            PhotoAuthorizationManager.request { [weak self] newLevel in
+            PWPhotoAuthorizationManager.request { [weak self] newLevel in
                 self?.handleAccessLevel(newLevel)
             }
         } else {
@@ -386,7 +386,7 @@ public final class MediaPickerViewController: UIViewController {
         }
     }
 
-    private func handleAccessLevel(_ level: PhotoAccessLevel) {
+    private func handleAccessLevel(_ level: PWPhotoAccessLevel) {
         accessLevel = level
         setLoading(false)
         filterBarButtonItem?.isEnabled = level.canReadLibrary
@@ -416,9 +416,9 @@ public final class MediaPickerViewController: UIViewController {
         emptyStateView.isHidden = true
         permissionOverlay.isHidden = false
 
-        var actions: [StatusOverlayView.Action] = [
+        var actions: [PWStatusOverlayView.Action] = [
             .init(title: "去设置开启", isPrimary: true) {
-                PhotoAuthorizationManager.openSystemSettings()
+                PWPhotoAuthorizationManager.openSystemSettings()
             },
             .init(title: "使用系统选择器", isPrimary: false) { [weak self] in
                 self?.presentSystemPicker()
@@ -440,14 +440,14 @@ public final class MediaPickerViewController: UIViewController {
 
     @objc private func handleDidBecomeActive() {
         guard isViewLoaded else { return }
-        let level = PhotoAuthorizationManager.currentLevel()
+        let level = PWPhotoAuthorizationManager.currentLevel()
         if level != accessLevel {
             handleAccessLevel(level)
         }
     }
 
     @objc private func manageLimitedAccessTapped() {
-        PhotoAuthorizationManager.presentLimitedLibraryPicker(from: self)
+        PWPhotoAuthorizationManager.presentLimitedLibraryPicker(from: self)
     }
 
     // MARK: - 数据流水线
@@ -540,13 +540,13 @@ public final class MediaPickerViewController: UIViewController {
         for indexPath in collectionView.indexPathsForVisibleItems {
             guard indexPath.item < visibleIDs.count,
                   visibleSet.contains(visibleIDs[indexPath.item]),
-                  let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell,
+                  let cell = collectionView.cellForItem(at: indexPath) as? PWMediaPickerCell,
                   let item = repository.item(withID: visibleIDs[indexPath.item]) else { continue }
             cell.updateFileSize(item.fileSize)
         }
     }
 
-    private func requestSizeIfNeeded(for item: MediaItem) {
+    private func requestSizeIfNeeded(for item: PWMediaItem) {
         guard item.fileSize == nil, !sizeRequestsInFlight.contains(item.id) else { return }
         sizeRequestsInFlight.insert(item.id)
 
@@ -582,7 +582,7 @@ public final class MediaPickerViewController: UIViewController {
     // MARK: - 排序 / 筛选
 
     private func makeSortMenu() -> UIMenu {
-        let fieldActions = SortField.allCases.map { field in
+        let fieldActions = PWSortField.allCases.map { field in
             UIAction(title: field.title, state: sort.field == field ? .on : .off) { [weak self] _ in
                 self?.changeSort(field: field)
             }
@@ -603,7 +603,7 @@ public final class MediaPickerViewController: UIViewController {
         ])
     }
 
-    private func changeSort(field: SortField? = nil, ascending: Bool? = nil) {
+    private func changeSort(field: PWSortField? = nil, ascending: Bool? = nil) {
         if let field { sort.field = field }
         if let ascending { sort.ascending = ascending }
 
@@ -620,7 +620,7 @@ public final class MediaPickerViewController: UIViewController {
     }
 
     @objc private func filterTapped() {
-        let controller = FilterViewController(filter: filter)
+        let controller = PWFilterViewController(filter: filter)
         controller.onApply = { [weak self] newFilter in
             guard let self else { return }
             self.filter = newFilter
@@ -646,7 +646,7 @@ public final class MediaPickerViewController: UIViewController {
     }
 
     private func clearFilter() {
-        filter = MediaFilter()
+        filter = PWMediaFilter()
         updateFilterButton()
         reloadAll()
     }
@@ -658,7 +658,7 @@ public final class MediaPickerViewController: UIViewController {
         case .rejectedLimit:
             notifySelectionLimit()
         case .selected, .deselected:
-            // 状态变化会通过 SelectionStore 的通知广播给列表和预览页，这里不用手动刷新
+            // 状态变化会通过 PWSelectionStore 的通知广播给列表和预览页，这里不用手动刷新
             break
         }
     }
@@ -666,7 +666,7 @@ public final class MediaPickerViewController: UIViewController {
     private func refreshVisibleSelectionStyles() {
         for indexPath in collectionView.indexPathsForVisibleItems {
             guard indexPath.item < visibleIDs.count,
-                  let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell else { continue }
+                  let cell = collectionView.cellForItem(at: indexPath) as? PWMediaPickerCell else { continue }
             let id = visibleIDs[indexPath.item]
             cell.updateSelection(index: selectionStore.order(of: id))
         }
@@ -718,8 +718,8 @@ public final class MediaPickerViewController: UIViewController {
     /// - Parameters:
     ///   - mode: .all 是当前筛选排序后的完整列表，.selectedOnly 只预览已选项
     ///   - startIndex: 定位到第几项，默认第一项
-    private func openPreview(mode: PreviewContext.Mode, startIndex: Int = 0) {
-        let previewItems: [MediaItem]
+    private func openPreview(mode: PWPreviewContext.Mode, startIndex: Int = 0) {
+        let previewItems: [PWMediaItem]
         switch mode {
         case .all:
             previewItems = repository.visibleItems(filter: filter, sort: sort)
@@ -730,7 +730,7 @@ public final class MediaPickerViewController: UIViewController {
         guard !previewItems.isEmpty else { return }
 
         previewMode = mode
-        let context = PreviewContext(
+        let context = PWPreviewContext(
             mode: mode,
             items: previewItems,
             startIndex: min(max(startIndex, 0), previewItems.count - 1),
@@ -743,20 +743,20 @@ public final class MediaPickerViewController: UIViewController {
             }
         )
 
-        let controller = MediaPreviewViewController(context: context, delegate: self)
+        let controller = PWMediaPreviewViewController(context: context, delegate: self)
         previewController = controller
         present(controller, animated: true)
     }
 
     /// 按 id 查资源，不受当前筛选影响。
     /// repository 只保留当前筛选命中的项，改过类型或时间段之后要查这里。
-    private func itemIgnoringFilter(for id: String) -> MediaItem? {
+    private func itemIgnoringFilter(for id: String) -> PWMediaItem? {
         if let item = repository.item(withID: id) { return item }
         if let cached = archivedItems[id] { return cached }
 
         let result = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
         guard let asset = result.firstObject else { return nil }
-        let item = MediaItem(asset: asset, fileSize: sizeProvider.cachedSize(for: id))
+        let item = PWMediaItem(asset: asset, fileSize: sizeProvider.cachedSize(for: id))
         archivedItems[id] = item
         return item
     }
@@ -765,7 +765,7 @@ public final class MediaPickerViewController: UIViewController {
     private func pushDataToPreviewIfNeeded() {
         guard let previewController else { return }
 
-        let items: [MediaItem]
+        let items: [PWMediaItem]
         switch previewMode {
         case .all:
             items = repository.visibleItems(filter: filter, sort: sort)
@@ -890,7 +890,7 @@ public final class MediaPickerViewController: UIViewController {
         emptyStateView.isHidden = !isEmpty
         guard isEmpty else { return }
 
-        let actions: [StatusOverlayView.Action]
+        let actions: [PWStatusOverlayView.Action]
         if filter.isActive {
             actions = [.init(title: "清除筛选", isPrimary: true) { [weak self] in
                 self?.clearFilter()
@@ -944,7 +944,7 @@ public final class MediaPickerViewController: UIViewController {
 
 // MARK: - UICollectionViewDelegate
 
-extension MediaPickerViewController: UICollectionViewDelegate {
+extension PWMediaPickerViewController: UICollectionViewDelegate {
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         // 点单元格其余区域：进预览，定位到这一项。
         // 右上角圆圈是独立的 UIControl，点它会拦在前面，不会走到这里。
@@ -956,7 +956,7 @@ extension MediaPickerViewController: UICollectionViewDelegate {
 
 // MARK: - 预加载
 
-extension MediaPickerViewController: UICollectionViewDataSourcePrefetching {
+extension PWMediaPickerViewController: UICollectionViewDataSourcePrefetching {
     public func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
         let assets = indexPaths.compactMap { indexPath -> PHAsset? in
             guard indexPath.item < visibleIDs.count else { return nil }
@@ -984,23 +984,23 @@ extension MediaPickerViewController: UICollectionViewDataSourcePrefetching {
 
 // MARK: - 滑动多选
 
-extension MediaPickerViewController: SwipeSelectionHandlerDelegate {
-    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, isSelectedAt index: Int) -> Bool {
+extension PWMediaPickerViewController: PWSwipeSelectionHandlerDelegate {
+    func swipeSelectionHandler(_ handler: PWSwipeSelectionHandler, isSelectedAt index: Int) -> Bool {
         guard index >= 0, index < visibleIDs.count else { return false }
         return selectionStore.isSelected(visibleIDs[index])
     }
 
-    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didBeginAt index: Int) {
+    func swipeSelectionHandler(_ handler: PWSwipeSelectionHandler, didBeginAt index: Int) {
         // 记下手势开始前的整份状态，反向滑回时用它恢复
         swipeSnapshot = Set(selectionStore.selectedIDs)
         swipeLastRange = nil
     }
 
-    func swipeSelectionHandler(_ handler: SwipeSelectionHandler, didUpdateRange range: ClosedRange<Int>, selecting: Bool) {
+    func swipeSelectionHandler(_ handler: PWSwipeSelectionHandler, didUpdateRange range: ClosedRange<Int>, selecting: Bool) {
         applySwipeSelection(range: range, selecting: selecting)
     }
 
-    func swipeSelectionHandlerDidEnd(_ handler: SwipeSelectionHandler) {
+    func swipeSelectionHandlerDidEnd(_ handler: PWSwipeSelectionHandler) {
         swipeLastRange = nil
     }
 
@@ -1041,7 +1041,7 @@ extension MediaPickerViewController: SwipeSelectionHandlerDelegate {
 
 // MARK: - 选中状态
 
-extension MediaPickerViewController: SelectionStoreObserver {
+extension PWMediaPickerViewController: PWSelectionStoreObserver {
     func selectionDidChange(changedIDs: Set<String>, orderChanged: Bool) {
         if orderChanged {
             // 删掉中间某一项后，后面所有已选项的序号都要前移，只能全量刷可见格
@@ -1051,7 +1051,7 @@ extension MediaPickerViewController: SelectionStoreObserver {
             for indexPath in collectionView.indexPathsForVisibleItems {
                 guard indexPath.item < visibleIDs.count,
                       changedIDs.contains(visibleIDs[indexPath.item]),
-                      let cell = collectionView.cellForItem(at: indexPath) as? MediaPickerCell else { continue }
+                      let cell = collectionView.cellForItem(at: indexPath) as? PWMediaPickerCell else { continue }
                 cell.updateSelection(index: selectionStore.order(of: visibleIDs[indexPath.item]))
             }
         }
@@ -1061,7 +1061,7 @@ extension MediaPickerViewController: SelectionStoreObserver {
 
 // MARK: - 相册变化
 
-extension MediaPickerViewController: PHPhotoLibraryChangeObserver {
+extension PWMediaPickerViewController: PHPhotoLibraryChangeObserver {
     public func photoLibraryDidChange(_ changeInstance: PHChange) {
         DispatchQueue.main.async { [weak self] in
             self?.scheduleReloadAfterLibraryChange()
@@ -1071,7 +1071,7 @@ extension MediaPickerViewController: PHPhotoLibraryChangeObserver {
 
 // MARK: - 预览回调
 
-extension MediaPickerViewController: MediaPreviewDelegate {
+extension PWMediaPickerViewController: PWMediaPreviewDelegate {
     func previewDidMove(to itemID: String) {
         // 先记下来，等预览关掉、列表重新出现时再滚过去
         pendingPreviewFocusID = itemID
@@ -1098,7 +1098,7 @@ extension MediaPickerViewController: MediaPreviewDelegate {
 
 // MARK: - 系统选择器回调
 
-extension MediaPickerViewController: PHPickerViewControllerDelegate {
+extension PWMediaPickerViewController: PHPickerViewControllerDelegate {
     public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// 列表里所有格式化文案的统一出口。
 /// 两个性能要点：DateFormatter 创建非常贵，全局只建一次；单位统一按十进制，筛选和显示的数字才能对上。
-public enum MediaFormatters {
+public enum PWMediaFormatters {
     /// 单元格里显示到分钟就够了，秒没有意义还占宽度。
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -97,7 +97,7 @@ public enum MediaFormatters {
 
     /// 无障碍朗读文案，例如"视频，时长 1 分 23 秒，2024 年 5 月 1 日，12.3 兆字节"。
     /// 选中状态由单元格的 accessibilityValue 单独提供，避免朗读时重复。
-    public static func accessibilityText(for item: MediaItem) -> String {
+    public static func accessibilityText(for item: PWMediaItem) -> String {
         var parts: [String] = [item.isVideo ? "视频" : "图片"]
 
         if item.isLivePhoto {

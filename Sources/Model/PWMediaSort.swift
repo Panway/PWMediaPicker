@@ -2,7 +2,7 @@ import Foundation
 
 /// 排序用到的字段集合。
 /// 单独抽出来是为了能写单元测试：测试环境造不出真实的 PHAsset，但排序逻辑本身只依赖这些值。
-public struct MediaSortKey: Equatable {
+public struct PWMediaSortKey: Equatable {
     public let id: String
     public let creationDate: Date
     public let isVideo: Bool
@@ -23,7 +23,7 @@ public struct MediaSortKey: Equatable {
 }
 
 /// 排序依据。
-public enum SortField: Int, CaseIterable {
+public enum PWSortField: Int, CaseIterable {
     case date
     case size
     case duration
@@ -56,12 +56,12 @@ public enum SortField: Int, CaseIterable {
 }
 
 /// 排序条件：一个依据 + 一个方向。
-public struct MediaSort: Equatable {
-    public var field: SortField
+public struct PWMediaSort: Equatable {
+    public var field: PWSortField
     /// true 为正序，false 为倒序。默认日期倒序，最新拍的排最前。
     public var ascending: Bool
 
-    public init(field: SortField = .date, ascending: Bool = false) {
+    public init(field: PWSortField = .date, ascending: Bool = false) {
         self.field = field
         self.ascending = ascending
     }
@@ -76,7 +76,7 @@ public struct MediaSort: Equatable {
     /// 1. 大小未知的项永远排最后，不参与正序/倒序比较；
     /// 2. 图片没有时长，按时长排序时不论方向都排在视频后面；
     /// 3. 主字段相等时按创建时间倒序、再用 id 兜底，保证顺序稳定不闪动。
-    public func sorted(_ items: [MediaItem]) -> [MediaItem] {
+    public func sorted(_ items: [PWMediaItem]) -> [PWMediaItem] {
         items
             .map { ($0, $0.sortKey) }
             .sorted { isOrderedBefore($0.1, $1.1) }
@@ -84,11 +84,11 @@ public struct MediaSort: Equatable {
     }
 
     /// 只排 key 的版本，单元测试直接用它。
-    public func sortedKeys(_ keys: [MediaSortKey]) -> [MediaSortKey] {
+    public func sortedKeys(_ keys: [PWMediaSortKey]) -> [PWMediaSortKey] {
         keys.sorted(by: isOrderedBefore)
     }
 
-    public func isOrderedBefore(_ lhs: MediaSortKey, _ rhs: MediaSortKey) -> Bool {
+    public func isOrderedBefore(_ lhs: PWMediaSortKey, _ rhs: PWMediaSortKey) -> Bool {
         switch field {
         case .date:
             if lhs.creationDate != rhs.creationDate {

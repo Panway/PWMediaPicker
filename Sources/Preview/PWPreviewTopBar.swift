@@ -2,7 +2,7 @@ import UIKit
 
 /// 预览页顶部栏：返回、页码、右上角选中圆圈。
 /// 不用 UINavigationBar 是故意的，自己画才能做渐变底色和跟着工具栏一起隐藏。
-final class PreviewTopBar: UIView {
+final class PWPreviewTopBar: UIView {
 
     var onBack: (() -> Void)?
     var onToggleSelection: (() -> Void)?

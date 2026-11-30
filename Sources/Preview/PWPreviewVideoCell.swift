@@ -5,9 +5,9 @@ import UIKit
 /// 预览里的一页视频。
 ///
 /// 按产品确认：翻到这一页就自动播放，声音跟随系统静音开关。
-/// 播放器本身不在这里创建，由 PreviewPlayerCoordinator 统一管理，本页只负责承载画面和控件。
-final class PreviewVideoCell: UICollectionViewCell {
-    static let reuseIdentifier = "PreviewVideoCell"
+/// 播放器本身不在这里创建，由 PWPreviewPlayerCoordinator 统一管理，本页只负责承载画面和控件。
+final class PWPreviewVideoCell: UICollectionViewCell {
+    static let reuseIdentifier = "PWPreviewVideoCell"
 
     /// 单击画面，交给控制器切换工具栏。
     var onSingleTap: (() -> Void)?
@@ -19,7 +19,7 @@ final class PreviewVideoCell: UICollectionViewCell {
     var onRetry: (() -> Void)?
 
     private let coverImageView = UIImageView()
-    private let playerView = PlayerLayerView()
+    private let playerView = PWPlayerLayerView()
     private let playButton = UIButton(type: .system)
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
     private let failureButton = UIButton(type: .system)
@@ -56,7 +56,7 @@ final class PreviewVideoCell: UICollectionViewCell {
 
     // MARK: - 外部接口
 
-    func configure(item: MediaItem, imageManager: PHImageManager) {
+    func configure(item: PWMediaItem, imageManager: PHImageManager) {
         representedID = item.id
         hasCover = false
         playButton.isHidden = false
@@ -65,8 +65,8 @@ final class PreviewVideoCell: UICollectionViewCell {
         setProgress(nil)
         controlBar.isHidden = true
         slider.value = 0
-        currentTimeLabel.text = MediaFormatters.durationText(0)
-        durationLabel.text = MediaFormatters.durationText(item.duration)
+        currentTimeLabel.text = PWMediaFormatters.durationText(0)
+        durationLabel.text = PWMediaFormatters.durationText(item.duration)
         playerView.playerLayer.player = nil
 
         loadCover(for: item.asset, imageManager: imageManager)
@@ -128,10 +128,10 @@ final class PreviewVideoCell: UICollectionViewCell {
         let currentSeconds = current.seconds
         let totalSeconds = duration.seconds
         guard currentSeconds.isFinite else { return }
-        currentTimeLabel.text = MediaFormatters.durationText(currentSeconds)
+        currentTimeLabel.text = PWMediaFormatters.durationText(currentSeconds)
         if totalSeconds.isFinite, totalSeconds > 0 {
             slider.value = Float(min(max(currentSeconds / totalSeconds, 0), 1))
-            durationLabel.text = MediaFormatters.durationText(totalSeconds)
+            durationLabel.text = PWMediaFormatters.durationText(totalSeconds)
         }
     }
 
@@ -362,7 +362,7 @@ final class PreviewVideoCell: UICollectionViewCell {
 
     @objc private func sliderValueChanged() {
         guard let total = playerView.playerLayer.player?.currentItem?.duration.seconds, total.isFinite else { return }
-        currentTimeLabel.text = MediaFormatters.durationText(Double(slider.value) * total)
+        currentTimeLabel.text = PWMediaFormatters.durationText(Double(slider.value) * total)
     }
 
     @objc private func sliderTouchUp() {
@@ -373,7 +373,7 @@ final class PreviewVideoCell: UICollectionViewCell {
 
 /// 只承载 AVPlayerLayer 的容器。
 /// 用 layerClass 而不是手动 layoutSublayers，旋转时视频画面会自动跟着填充。
-final class PlayerLayerView: UIView {
+final class PWPlayerLayerView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
 
     var playerLayer: AVPlayerLayer {

@@ -4,27 +4,27 @@ import UIKit
 /// 预览页容器：横向分页 + 顶部栏 + 底部栏。
 ///
 /// 设计约束（来自任务书）：
-/// - 不持有列表页控制器，只通过 PreviewContext 和 MediaPreviewDelegate 沟通；
-/// - 不自己存选中状态，一律读写 SelectionStore；
+/// - 不持有列表页控制器，只通过 PWPreviewContext 和 PWMediaPreviewDelegate 沟通；
+/// - 不自己存选中状态，一律读写 PWSelectionStore；
 /// - 任何时刻只有一个 AVPlayer，翻页/切后台/关闭都要停掉。
-final class MediaPreviewViewController: UIViewController {
+final class PWMediaPreviewViewController: UIViewController {
 
     private enum Section {
         case main
     }
 
-    private let context: PreviewContext
-    private weak var delegate: MediaPreviewDelegate?
+    private let context: PWPreviewContext
+    private weak var delegate: PWMediaPreviewDelegate?
 
-    private var items: [MediaItem]
-    private var itemByID: [String: MediaItem]
+    private var items: [PWMediaItem]
+    private var itemByID: [String: PWMediaItem]
     private var currentIndex: Int
 
     private lazy var collectionView: UICollectionView = makeCollectionView()
     private var dataSource: UICollectionViewDiffableDataSource<Section, String>!
-    private let topBar = PreviewTopBar()
-    private lazy var bottomBar = PreviewBottomBar(imageManager: context.imageManager)
-    private let playerCoordinator = PreviewPlayerCoordinator()
+    private let topBar = PWPreviewTopBar()
+    private lazy var bottomBar = PWPreviewBottomBar(imageManager: context.imageManager)
+    private let playerCoordinator = PWPreviewPlayerCoordinator()
 
     /// 工具栏是否可见。单击切换，视频播放时 3 秒后自动隐藏。
     private var barsVisible = true
@@ -38,12 +38,12 @@ final class MediaPreviewViewController: UIViewController {
 
     // MARK: - 生命周期
 
-    init(context: PreviewContext, delegate: MediaPreviewDelegate?) {
+    init(context: PWPreviewContext, delegate: PWMediaPreviewDelegate?) {
         self.context = context
         self.delegate = delegate
         self.items = context.items
         self.itemByID = Dictionary(uniqueKeysWithValues: context.items.map { ($0.id, $0) })
-        self.currentIndex = PreviewMath.clampedIndex(context.startIndex, itemCount: context.items.count)
+        self.currentIndex = PWPreviewMath.clampedIndex(context.startIndex, itemCount: context.items.count)
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
         // 预览固定黑色底，不跟随浅色模式
@@ -108,7 +108,7 @@ final class MediaPreviewViewController: UIViewController {
         let inset = view.bounds.maxY - bottomBar.frame.minY + 12
         guard abs(inset - videoControlsBottomInset) > 0.5 else { return }
         videoControlsBottomInset = inset
-        for case let cell as PreviewVideoCell in collectionView.visibleCells {
+        for case let cell as PWPreviewVideoCell in collectionView.visibleCells {
             cell.setControlsBottomInset(inset)
         }
     }
@@ -119,7 +119,7 @@ final class MediaPreviewViewController: UIViewController {
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             guard let self else { return }
             // 旋转后单元格尺寸变了，重新定位到原来那一项
-            self.currentIndex = PreviewMath.clampedIndex(index, itemCount: self.items.count)
+            self.currentIndex = PWPreviewMath.clampedIndex(index, itemCount: self.items.count)
             self.collectionView.collectionViewLayout.invalidateLayout()
             self.scrollToCurrent(animated: false)
         }
@@ -165,10 +165,10 @@ final class MediaPreviewViewController: UIViewController {
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        collectionView.register(PreviewImageCell.self,
-                                forCellWithReuseIdentifier: PreviewImageCell.reuseIdentifier)
-        collectionView.register(PreviewVideoCell.self,
-                                forCellWithReuseIdentifier: PreviewVideoCell.reuseIdentifier)
+        collectionView.register(PWPreviewImageCell.self,
+                                forCellWithReuseIdentifier: PWPreviewImageCell.reuseIdentifier)
+        collectionView.register(PWPreviewVideoCell.self,
+                                forCellWithReuseIdentifier: PWPreviewVideoCell.reuseIdentifier)
 
         dataSource = UICollectionViewDiffableDataSource<Section, String>(
             collectionView: collectionView
@@ -176,8 +176,8 @@ final class MediaPreviewViewController: UIViewController {
             guard let self, let item = self.itemByID[id] else { return nil }
 
             if item.isVideo {
-                let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PreviewVideoCell.reuseIdentifier,
-                                                              for: indexPath) as! PreviewVideoCell
+                let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PWPreviewVideoCell.reuseIdentifier,
+                                                              for: indexPath) as! PWPreviewVideoCell
                 cell.configure(item: item, imageManager: self.context.imageManager)
                 // 新建的单元格还没参与布局，先把当前底栏高度给它，免得控制条先压到底栏上再跳一下
                 cell.setControlsBottomInset(self.videoControlsBottomInset)
@@ -188,8 +188,8 @@ final class MediaPreviewViewController: UIViewController {
                 return cell
             }
 
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PreviewImageCell.reuseIdentifier,
-                                                          for: indexPath) as! PreviewImageCell
+            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PWPreviewImageCell.reuseIdentifier,
+                                                          for: indexPath) as! PWPreviewImageCell
             cell.configure(item: item, imageManager: self.context.imageManager)
             cell.onSingleTap = { [weak self] in self?.toggleBars() }
             return cell
@@ -250,7 +250,7 @@ final class MediaPreviewViewController: UIViewController {
         dataSource.apply(snapshot, animatingDifferences: animated)
     }
 
-    private var currentItem: MediaItem? {
+    private var currentItem: PWMediaItem? {
         guard currentIndex >= 0, currentIndex < items.count else { return nil }
         return items[currentIndex]
     }
@@ -258,14 +258,14 @@ final class MediaPreviewViewController: UIViewController {
     private var currentItemID: String? { currentItem?.id }
 
     /// 相册变化后由列表页调用，传入新的数据快照。
-    func update(items newItems: [MediaItem]) {
+    func update(items newItems: [PWMediaItem]) {
         let previousID = currentItemID
         let previousIndex = currentIndex
 
         items = newItems
         itemByID = Dictionary(uniqueKeysWithValues: newItems.map { ($0.id, $0) })
 
-        guard let newIndex = PreviewMath.indexAfterUpdate(previousID: previousID,
+        guard let newIndex = PWPreviewMath.indexAfterUpdate(previousID: previousID,
                                                          previousIndex: previousIndex,
                                                          newIDs: newItems.map(\.id)) else {
             // 数据空了，没什么可预览的，直接关掉
@@ -323,7 +323,7 @@ final class MediaPreviewViewController: UIViewController {
     ///
     /// - Parameter displayedCell: `willDisplay` 回调里直接传进来的 cell。
     ///   那一刻单元格还没进 visibleCells，用 `cellForItem(at:)` 会拿到 nil。
-    private func syncPlaybackForCurrentPage(displayedCell: PreviewVideoCell? = nil) {
+    private func syncPlaybackForCurrentPage(displayedCell: PWPreviewVideoCell? = nil) {
         guard let item = currentItem else { return }
         guard item.isVideo else {
             playerCoordinator.stopAndRelease()
@@ -336,19 +336,19 @@ final class MediaPreviewViewController: UIViewController {
         playerCoordinator.play(asset: item.asset, id: item.id, in: cell)
     }
 
-    private func infoText(for item: MediaItem) -> String {
+    private func infoText(for item: PWMediaItem) -> String {
         var parts: [String] = []
-        parts.append(item.asset.creationDate == nil ? "时间未知" : MediaFormatters.dateText(for: item.creationDate))
-        parts.append(MediaFormatters.byteText(item.fileSize))
+        parts.append(item.asset.creationDate == nil ? "时间未知" : PWMediaFormatters.dateText(for: item.creationDate))
+        parts.append(PWMediaFormatters.byteText(item.fileSize))
         if item.isVideo {
-            parts.append("▶ " + MediaFormatters.durationText(item.duration))
+            parts.append("▶ " + PWMediaFormatters.durationText(item.duration))
         }
         return parts.joined(separator: "  ·  ")
     }
 
-    private func videoCell(at index: Int) -> PreviewVideoCell? {
+    private func videoCell(at index: Int) -> PWPreviewVideoCell? {
         guard index >= 0, index < items.count else { return nil }
-        return collectionView.cellForItem(at: IndexPath(item: index, section: 0)) as? PreviewVideoCell
+        return collectionView.cellForItem(at: IndexPath(item: index, section: 0)) as? PWPreviewVideoCell
     }
 
     private func retryVideo(at index: Int) {
@@ -448,7 +448,7 @@ final class MediaPreviewViewController: UIViewController {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
 
-        // 状态会通过 SelectionStore 的通知回到 updateSelectionUI
+        // 状态会通过 PWSelectionStore 的通知回到 updateSelectionUI
     }
 
     private func notifySelectionLimit() {
@@ -480,10 +480,10 @@ final class MediaPreviewViewController: UIViewController {
     }
 
     private func updateThumbStrip() {
-        let thumbItems: [SelectedThumbItem] = context.store.selectedIDs.compactMap { id in
+        let thumbItems: [PWSelectedThumbItem] = context.store.selectedIDs.compactMap { id in
             // 已选集合里的项可能被当前筛选排除，需要用全量数据兜底查出来，才能显示缩略图
             guard let item = itemByID[id] ?? context.itemLookup(id) else { return nil }
-            return SelectedThumbItem(id: id,
+            return PWSelectedThumbItem(id: id,
                                      asset: item.asset,
                                      isVideo: item.isVideo,
                                      isSelected: true,
@@ -556,7 +556,7 @@ final class MediaPreviewViewController: UIViewController {
 
 // MARK: - 分页滚动
 
-extension MediaPreviewViewController: UICollectionViewDelegate {
+extension PWMediaPreviewViewController: UICollectionViewDelegate {
     /// 单元格真正上屏时才做最后一步准备。
     ///
     /// - 图片页：离开屏幕时图被清掉了，而重新上屏时 UICollectionView 可能直接复用
@@ -568,11 +568,11 @@ extension MediaPreviewViewController: UICollectionViewDelegate {
                         willDisplay cell: UICollectionViewCell,
                         forItemAt indexPath: IndexPath) {
         // 图片页重新上屏时不一定会再走数据源，这里补一次加载，否则会黑屏
-        if let imageCell = cell as? PreviewImageCell {
+        if let imageCell = cell as? PWPreviewImageCell {
             imageCell.reloadIfNeeded()
             return
         }
-        guard indexPath.item == currentIndex, let videoCell = cell as? PreviewVideoCell else { return }
+        guard indexPath.item == currentIndex, let videoCell = cell as? PWPreviewVideoCell else { return }
         updateVideoControlsBottomInset()
         syncPlaybackForCurrentPage(displayedCell: videoCell)
     }
@@ -587,7 +587,7 @@ extension MediaPreviewViewController: UICollectionViewDelegate {
 
     private func syncCurrentIndexFromOffset() {
         let pageWidth = collectionView.bounds.width
-        let index = PreviewMath.pageIndex(contentOffsetX: collectionView.contentOffset.x,
+        let index = PWPreviewMath.pageIndex(contentOffsetX: collectionView.contentOffset.x,
                                           pageWidth: pageWidth,
                                           itemCount: items.count)
         guard index != currentIndex else { return }
@@ -598,9 +598,9 @@ extension MediaPreviewViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         // 离开屏幕的页取消请求、断开播放器，控制在内存里的大图数量
-        if let imageCell = cell as? PreviewImageCell {
+        if let imageCell = cell as? PWPreviewImageCell {
             imageCell.cancelLoading()
-        } else if let videoCell = cell as? PreviewVideoCell {
+        } else if let videoCell = cell as? PWPreviewVideoCell {
             videoCell.cancelLoading()
             if videoCell.representedID == playerCoordinator.currentID {
                 playerCoordinator.stopAndRelease()
@@ -611,7 +611,7 @@ extension MediaPreviewViewController: UICollectionViewDelegate {
 
 // MARK: - 选中状态
 
-extension MediaPreviewViewController: SelectionStoreObserver {
+extension PWMediaPreviewViewController: PWSelectionStoreObserver {
     func selectionDidChange(changedIDs: Set<String>, orderChanged: Bool) {
         // 预览页不需要 diff 哪些格子变了，直接刷顶栏、底栏和缩略图条，都是轻量操作
         updateSelectionUI()

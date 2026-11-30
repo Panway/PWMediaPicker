@@ -2,7 +2,7 @@ import Foundation
 import Photos
 
 /// 一次批量统计的进度。sizes 是这一批新算出来的结果，调用方合并进自己的模型即可。
-public struct FileSizeBatchProgress {
+public struct PWFileSizeBatchProgress {
     public let completed: Int
     public let total: Int
     public let sizes: [String: Int64]
@@ -16,8 +16,8 @@ public struct FileSizeBatchProgress {
 
 /// 读取并缓存 PHAsset 的磁盘占用。
 /// PHAsset 没有公开的大小属性，只能通过 PHAssetResource 的私有 KVC key "fileSize" 读取，这是业内通用做法，但有审核和系统变更风险，所以整个实现收敛在这一个类里，读不到就返回 nil，界面显示 "--"，任何情况下都不能崩。
-public final class FileSizeProvider {
-    public static let shared = FileSizeProvider()
+public final class PWFileSizeProvider {
+    public static let shared = PWFileSizeProvider()
 
     /// key 是 localIdentifier，value 是字节数。读不到大小的不进缓存，下次还有机会重试。
     private var cache: [String: Int64] = [:]
@@ -83,7 +83,7 @@ public final class FileSizeProvider {
     ///   - onFinish: 主线程回调，任务被取消时也会回调，调用方据此收起进度条。
     public func startBatchStatistics(for assets: [PHAsset],
                                      chunkSize: Int = 100,
-                                     onProgress: @escaping (FileSizeBatchProgress) -> Void,
+                                     onProgress: @escaping (PWFileSizeBatchProgress) -> Void,
                                      onFinish: (() -> Void)? = nil) {
         cancelBatchStatistics()
         let myGeneration = nextGeneration()
@@ -91,7 +91,7 @@ public final class FileSizeProvider {
 
         guard total > 0 else {
             DispatchQueue.main.async {
-                onProgress(FileSizeBatchProgress(completed: 0, total: 0, sizes: [:]))
+                onProgress(PWFileSizeBatchProgress(completed: 0, total: 0, sizes: [:]))
                 onFinish?()
             }
             return
@@ -131,7 +131,7 @@ public final class FileSizeProvider {
 
                 DispatchQueue.main.async {
                     guard self.isCurrent(myGeneration) else { return }
-                    onProgress(FileSizeBatchProgress(completed: completedSnapshot, total: total, sizes: sizesSnapshot))
+                    onProgress(PWFileSizeBatchProgress(completed: completedSnapshot, total: total, sizes: sizesSnapshot))
                 }
             }
             operations.append(operation)

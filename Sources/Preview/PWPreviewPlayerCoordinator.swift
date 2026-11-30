@@ -9,7 +9,7 @@ import UIKit
 /// 2. 翻页离开、切后台、关闭预览时一定要暂停并释放，否则会偷偷在后台放声音。
 ///
 /// 音频策略按产品确认：跟随系统静音开关，所以用 .ambient 而不是 .playback。
-final class PreviewPlayerCoordinator {
+final class PWPreviewPlayerCoordinator {
 
     private(set) var player: AVPlayer?
     private(set) var currentID: String?
@@ -23,7 +23,7 @@ final class PreviewPlayerCoordinator {
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     /// 当前这次播放要渲染到哪个 cell。cell 被复用或重建时，回调按这里的最新值走。
-    private weak var targetCell: PreviewVideoCell?
+    private weak var targetCell: PWPreviewVideoCell?
 
     private var previousCategory: AVAudioSession.Category?
     private var previousCategoryOptions: AVAudioSession.CategoryOptions?
@@ -31,7 +31,7 @@ final class PreviewPlayerCoordinator {
     // MARK: - 播放
 
     /// 请求并播放指定视频。同一项重复调用不会重新请求。
-    func play(asset: PHAsset, id: String, in cell: PreviewVideoCell) {
+    func play(asset: PHAsset, id: String, in cell: PWPreviewVideoCell) {
         // 同一项已经在播、或者资源还在请求中：只把渲染目标换成当前 cell，
         // 绝对不能再发一次请求 —— 发新的会先把旧的取消掉，旧回调带着错误回来，
         // 界面就会闪一下「加载失败」。
@@ -125,7 +125,7 @@ final class PreviewPlayerCoordinator {
 
     // MARK: - 私有
 
-    private func attach(playerItem: AVPlayerItem, id: String, to cell: PreviewVideoCell) {
+    private func attach(playerItem: AVPlayerItem, id: String, to cell: PWPreviewVideoCell) {
         let player = AVPlayer(playerItem: playerItem)
         player.actionAtItemEnd = .pause
         self.player = player

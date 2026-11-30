@@ -1,18 +1,18 @@
 import UIKit
 
 /// 底部弹出的筛选面板：类型、时间段、文件大小三组条件，底部固定"重置 / 应用"。
-/// 面板只负责收集条件，不直接改列表；点"应用"才把 MediaFilter 回传给调用方。
-public final class FilterViewController: UIViewController {
-    public var onApply: ((MediaFilter) -> Void)?
+/// 面板只负责收集条件，不直接改列表；点"应用"才把 PWMediaFilter 回传给调用方。
+public final class PWFilterViewController: UIViewController {
+    public var onApply: ((PWMediaFilter) -> Void)?
 
-    private let initialFilter: MediaFilter
-    private var selectedSizeQuick: MediaSizeQuickRange?
+    private let initialFilter: PWMediaFilter
+    private var selectedSizeQuick: PWMediaSizeQuickRange?
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let bottomBar = UIView()
 
-    private let typeControl = UISegmentedControl(items: MediaTypeFilter.allCases.map(\.title))
+    private let typeControl = UISegmentedControl(items: PWMediaTypeFilter.allCases.map(\.title))
 
     private let dateSwitch = UISwitch()
     private let dateQuickControl = UISegmentedControl(items: ["今天", "近 7 天", "近 30 天", "今年"])
@@ -26,12 +26,12 @@ public final class FilterViewController: UIViewController {
     private var sizeQuickButtons: [UIButton] = []
     private let minSizeField = UITextField()
     private let maxSizeField = UITextField()
-    private let sizeUnitControl = UISegmentedControl(items: MediaSizeUnit.allCases.map(\.title))
+    private let sizeUnitControl = UISegmentedControl(items: PWMediaSizeUnit.allCases.map(\.title))
 
     private let resetButton = UIButton(type: .system)
     private let applyButton = UIButton(type: .system)
 
-    public init(filter: MediaFilter) {
+    public init(filter: PWMediaFilter) {
         self.initialFilter = filter.normalized()
         super.init(nibName: nil, bundle: nil)
     }
@@ -204,7 +204,7 @@ public final class FilterViewController: UIViewController {
             sizeQuickStack.trailingAnchor.constraint(equalTo: sizeQuickScroll.contentLayoutGuide.trailingAnchor),
             sizeQuickStack.heightAnchor.constraint(equalTo: sizeQuickScroll.frameLayoutGuide.heightAnchor)
         ])
-        for quick in MediaSizeQuickRange.allCases {
+        for quick in PWMediaSizeQuickRange.allCases {
             var configuration = UIButton.Configuration.filled()
             configuration.title = quick.title
             configuration.cornerStyle = .capsule
@@ -370,12 +370,12 @@ public final class FilterViewController: UIViewController {
         updateDateQuickSelection()
 
         // 大小条件回显：能对上快捷项就选中，对不上就填进输入框
-        if let quick = MediaSizeQuickRange.allCases.first(where: { matches(quick: $0, min: initialFilter.minSize, max: initialFilter.maxSize) }) {
+        if let quick = PWMediaSizeQuickRange.allCases.first(where: { matches(quick: $0, min: initialFilter.minSize, max: initialFilter.maxSize) }) {
             selectedSizeQuick = quick
         } else {
             selectedSizeQuick = nil
         }
-        sizeUnitControl.selectedSegmentIndex = MediaSizeUnit.megabyte.rawValue
+        sizeUnitControl.selectedSegmentIndex = PWMediaSizeUnit.megabyte.rawValue
         minSizeField.text = textForBytes(initialFilter.minSize, unit: .megabyte)
         maxSizeField.text = textForBytes(initialFilter.maxSize, unit: .megabyte)
         updateSizeQuickSelection()
@@ -396,7 +396,7 @@ public final class FilterViewController: UIViewController {
         let calendar = Calendar.current
         let start = startDatePicker.date
         let end = endDatePicker.date
-        for quick in [MediaDateQuickRange.today, .last7Days, .last30Days, .thisYear] {
+        for quick in [PWMediaDateQuickRange.today, .last7Days, .last30Days, .thisYear] {
             guard let range = quick.range() else { continue }
             if calendar.isDate(start, inSameDayAs: range.start) && calendar.isDate(end, inSameDayAs: range.end) {
                 dateQuickControl.selectedSegmentIndex = quick.rawValue - 1
@@ -407,7 +407,7 @@ public final class FilterViewController: UIViewController {
 
     private func updateSizeQuickSelection() {
         for button in sizeQuickButtons {
-            guard let quick = MediaSizeQuickRange(rawValue: button.tag) else { continue }
+            guard let quick = PWMediaSizeQuickRange(rawValue: button.tag) else { continue }
             let isSelected = quick == selectedSizeQuick
             button.configuration?.baseBackgroundColor = isSelected ? .systemBlue : .secondarySystemFill
             button.configuration?.baseForegroundColor = isSelected ? .white : .label
@@ -429,7 +429,7 @@ public final class FilterViewController: UIViewController {
 
     @objc private func dateQuickChanged() {
         let index = dateQuickControl.selectedSegmentIndex + 1
-        guard let quick = MediaDateQuickRange(rawValue: index), let range = quick.range() else { return }
+        guard let quick = PWMediaDateQuickRange(rawValue: index), let range = quick.range() else { return }
         startDatePicker.date = range.start
         endDatePicker.date = range.end
     }
@@ -449,10 +449,10 @@ public final class FilterViewController: UIViewController {
     }
 
     @objc private func sizeQuickTapped(_ sender: UIButton) {
-        guard let quick = MediaSizeQuickRange(rawValue: sender.tag) else { return }
+        guard let quick = PWMediaSizeQuickRange(rawValue: sender.tag) else { return }
         selectedSizeQuick = quick
         let bounds = quick.bounds()
-        sizeUnitControl.selectedSegmentIndex = MediaSizeUnit.megabyte.rawValue
+        sizeUnitControl.selectedSegmentIndex = PWMediaSizeUnit.megabyte.rawValue
         minSizeField.text = textForBytes(bounds.min, unit: .megabyte)
         maxSizeField.text = textForBytes(bounds.max, unit: .megabyte)
         updateSizeQuickSelection()
@@ -471,7 +471,7 @@ public final class FilterViewController: UIViewController {
     }
 
     @objc private func resetTapped() {
-        typeControl.selectedSegmentIndex = MediaTypeFilter.all.rawValue
+        typeControl.selectedSegmentIndex = PWMediaTypeFilter.all.rawValue
         dateSwitch.isOn = false
         dateQuickControl.selectedSegmentIndex = UISegmentedControl.noSegment
         startDatePicker.date = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
@@ -479,7 +479,7 @@ public final class FilterViewController: UIViewController {
         updateDateControlsEnabled()
 
         selectedSizeQuick = .all
-        sizeUnitControl.selectedSegmentIndex = MediaSizeUnit.megabyte.rawValue
+        sizeUnitControl.selectedSegmentIndex = PWMediaSizeUnit.megabyte.rawValue
         minSizeField.text = nil
         maxSizeField.text = nil
         updateSizeQuickSelection()
@@ -487,9 +487,9 @@ public final class FilterViewController: UIViewController {
     }
 
     @objc private func applyTapped() {
-        let type = MediaTypeFilter(rawValue: typeControl.selectedSegmentIndex) ?? .all
-        let unit = MediaSizeUnit(rawValue: sizeUnitControl.selectedSegmentIndex) ?? .megabyte
-        let filter = MediaFilter(
+        let type = PWMediaTypeFilter(rawValue: typeControl.selectedSegmentIndex) ?? .all
+        let unit = PWMediaSizeUnit(rawValue: sizeUnitControl.selectedSegmentIndex) ?? .megabyte
+        let filter = PWMediaFilter(
             type: type,
             startDate: dateSwitch.isOn ? startDatePicker.date : nil,
             endDate: dateSwitch.isOn ? endDatePicker.date : nil,
@@ -510,13 +510,13 @@ public final class FilterViewController: UIViewController {
 
     // MARK: - 工具
 
-    private func parseBytes(_ text: String?, unit: MediaSizeUnit) -> Int64? {
+    private func parseBytes(_ text: String?, unit: PWMediaSizeUnit) -> Int64? {
         guard let trimmed = text?.trimmingCharacters(in: .whitespaces), !trimmed.isEmpty else { return nil }
         guard let value = Double(trimmed.replacingOccurrences(of: ",", with: ".")), value > 0 else { return nil }
         return Int64(value * unit.bytesPerUnit)
     }
 
-    private func textForBytes(_ bytes: Int64?, unit: MediaSizeUnit) -> String? {
+    private func textForBytes(_ bytes: Int64?, unit: PWMediaSizeUnit) -> String? {
         guard let bytes, bytes > 0 else { return nil }
         let value = Double(bytes) / unit.bytesPerUnit
         if value == value.rounded() {
@@ -525,13 +525,13 @@ public final class FilterViewController: UIViewController {
         return String(format: "%g", value)
     }
 
-    private func matches(quick: MediaSizeQuickRange, min: Int64?, max: Int64?) -> Bool {
+    private func matches(quick: PWMediaSizeQuickRange, min: Int64?, max: Int64?) -> Bool {
         let bounds = quick.bounds()
         return bounds.min == min && bounds.max == max
     }
 }
 
-extension FilterViewController: UITextFieldDelegate {
+extension PWFilterViewController: UITextFieldDelegate {
     public func textField(_ textField: UITextField,
                           shouldChangeCharactersIn range: NSRange,
                           replacementString string: String) -> Bool {

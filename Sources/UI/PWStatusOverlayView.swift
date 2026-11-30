@@ -2,7 +2,7 @@ import UIKit
 
 /// 居中的状态页，三处复用：空结果、权限被拒、未授权引导。
 /// 内容全部用代码搭，避免 storyboard 和权限状态互相耦合。
-final class StatusOverlayView: UIView {
+final class PWStatusOverlayView: UIView {
     struct Action {
         let title: String
         let isPrimary: Bool
