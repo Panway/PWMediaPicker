@@ -3,10 +3,17 @@ import PhotosUI
 import UIKit
 
 /// 图片 / 视频选择器主页面。
-/// 用法（最简单）：
-///     let picker = PWMediaPickerViewController()
-///     picker.onFinish = { assets in ... }
-///     present(UINavigationController(rootViewController: picker), animated: true)
+///
+/// 三种接法都支持，取消/完成时页面会自己判断该 pop 还是 dismiss：
+///
+///     1. 包一层导航栏再 present（最省心，导航栏负责标题和按钮）
+///        present(UINavigationController(rootViewController: picker), animated: true)
+///
+///     2. 直接 present（选择器会自动显示自带的顶部工具条）
+///        present(picker, animated: true)
+///
+///     3. push 到已有导航栈
+///        navigationController?.pushViewController(picker, animated: true)
 public final class PWMediaPickerViewController: UIViewController {
 
     /// 可配置项，全部有默认值，不传也能跑。
@@ -90,6 +97,15 @@ public final class PWMediaPickerViewController: UIViewController {
     private var sortBarButtonItem: UIBarButtonItem?
     private var filterBarButtonItem: UIBarButtonItem?
 
+    /// 没有导航栏时（直接 present，或宿主把导航栏藏了）用这个条兜底，见 `PWMediaPickerTopBar`。
+    private let ownTopBar = PWMediaPickerTopBar()
+    /// 两套顶部约束，同一时刻只激活一套：有导航栏走安全区，没导航栏走自带顶栏的下沿。
+    private var topInfoSafeAreaConstraint: NSLayoutConstraint?
+    private var topInfoOwnBarConstraint: NSLayoutConstraint?
+    private var overlaySafeAreaConstraint: NSLayoutConstraint?
+    private var overlayOwnBarConstraint: NSLayoutConstraint?
+    private var isUsingOwnTopBar = false
+
     private var swipeHandler: PWSwipeSelectionHandler?
     private var swipeSnapshot: Set<String> = []
     private var swipeLastRange: ClosedRange<Int>?
@@ -107,6 +123,11 @@ public final class PWMediaPickerViewController: UIViewController {
         self.filter = configuration.initialFilter.normalized()
         self.sort = configuration.initialSort
         super.init(nibName: nil, bundle: nil)
+        // 直接 present 时按全屏展示，否则 iOS 13 起会退化成带圆角的卡片；
+        // 被 push 进导航栈时这两行不起作用，不会干扰宿主
+        modalPresentationStyle = .fullScreen
+        // push 进带 tab bar 的容器时，底部 tab bar 会压住已选栏
+        hidesBottomBarWhenPushed = true
     }
 
     @available(*, unavailable)
@@ -166,6 +187,12 @@ public final class PWMediaPickerViewController: UIViewController {
         }
     }
 
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // 有没有导航栏、导航栏是不是被宿主藏了，到这一步才确定
+        updateTopBarMode()
+    }
+
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         // 从预览回来时，把列表滚到刚才看的那一项
@@ -193,6 +220,12 @@ public final class PWMediaPickerViewController: UIViewController {
 
         // 第一个元素在最右边，所以筛选放最右，和系统"照片"的布局一致
         navigationItem.rightBarButtonItems = [filterItem, sortItem]
+
+        // 没有导航栏时用自带顶栏，按钮行为和上面完全一致
+        ownTopBar.onCancel = { [weak self] in self?.cancelTapped() }
+        ownTopBar.onFilter = { [weak self] in self?.filterTapped() }
+        ownTopBar.updateSortMenu(makeSortMenu())
+        ownTopBar.setTitle(title ?? "")
     }
 
     private func setupLayout() {
@@ -225,8 +258,24 @@ public final class PWMediaPickerViewController: UIViewController {
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(loadingIndicator)
 
+        // 自带顶栏先建好但默认隐藏，等 viewWillAppear 确认没有导航栏再显示
+        ownTopBar.isHidden = true
+        ownTopBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(ownTopBar)
+
+        // 两套顶部约束，同一时刻只激活一套
+        topInfoSafeAreaConstraint = topInfoStack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        topInfoOwnBarConstraint = topInfoStack.topAnchor.constraint(equalTo: ownTopBar.bottomAnchor)
+        overlaySafeAreaConstraint = permissionOverlay.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        overlayOwnBarConstraint = permissionOverlay.topAnchor.constraint(equalTo: ownTopBar.bottomAnchor)
+
         NSLayoutConstraint.activate([
-            topInfoStack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            ownTopBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            ownTopBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            ownTopBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            ownTopBar.heightAnchor.constraint(equalToConstant: PWMediaPickerTopBar.preferredHeight),
+
+            topInfoSafeAreaConstraint!,
             topInfoStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topInfoStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
@@ -244,7 +293,7 @@ public final class PWMediaPickerViewController: UIViewController {
             emptyStateView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             emptyStateView.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor),
 
-            permissionOverlay.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            overlaySafeAreaConstraint!,
             permissionOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             permissionOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             permissionOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -252,6 +301,24 @@ public final class PWMediaPickerViewController: UIViewController {
             loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
+    }
+
+    /// 有可用的导航栏就用系统的 `navigationItem`，没有就显示自带顶栏。
+    ///
+    /// 放在 `viewWillAppear` 判断，是因为「有没有导航栏」「导航栏是不是被藏了」
+    /// 要等页面进栈之后才确定，`viewDidLoad` 时还看不到。
+    private func updateTopBarMode() {
+        let hasVisibleNavigationBar = navigationController.map { !$0.isNavigationBarHidden } ?? false
+        let useOwnBar = !hasVisibleNavigationBar
+        guard useOwnBar != isUsingOwnTopBar else { return }
+        isUsingOwnTopBar = useOwnBar
+
+        ownTopBar.isHidden = !useOwnBar
+        topInfoSafeAreaConstraint?.isActive = !useOwnBar
+        overlaySafeAreaConstraint?.isActive = !useOwnBar
+        topInfoOwnBarConstraint?.isActive = useOwnBar
+        overlayOwnBarConstraint?.isActive = useOwnBar
+        view.setNeedsLayout()
     }
 
     private func setupLimitedBanner() {
@@ -391,6 +458,7 @@ public final class PWMediaPickerViewController: UIViewController {
         setLoading(false)
         filterBarButtonItem?.isEnabled = level.canReadLibrary
         sortBarButtonItem?.isEnabled = level.canReadLibrary
+        ownTopBar.setControlsEnabled(level.canReadLibrary)
 
         switch level {
         case .authorized, .limited:
@@ -608,7 +676,9 @@ public final class PWMediaPickerViewController: UIViewController {
         if let ascending { sort.ascending = ascending }
 
         // UIMenu 创建后是静态的，改完必须重新生成，打勾状态才会动
-        sortBarButtonItem?.menu = makeSortMenu()
+        let menu = makeSortMenu()
+        sortBarButtonItem?.menu = menu
+        ownTopBar.updateSortMenu(menu)
 
         if sort.field == .size, !isSizeStatisticsRunning {
             startSizeStatistics()
@@ -643,6 +713,7 @@ public final class PWMediaPickerViewController: UIViewController {
         filterBarButtonItem?.image = UIImage(systemName: iconName)
         filterBarButtonItem?.tintColor = filter.isActive ? .systemBlue : nil
         filterBarButtonItem?.accessibilityLabel = filter.isActive ? "筛选（已生效）" : "筛选"
+        ownTopBar.updateFilterState(isActive: filter.isActive)
     }
 
     private func clearFilter() {
@@ -883,6 +954,8 @@ public final class PWMediaPickerViewController: UIViewController {
 
     private func updateNavigationTitle() {
         title = "\(filter.type.navigationTitle) (\(visibleIDs.count))"
+        // 有导航栏时 title 直接显示在导航栏上，没有导航栏就得自己同步给自带顶栏
+        ownTopBar.setTitle(title ?? "")
     }
 
     private func updateEmptyState() {

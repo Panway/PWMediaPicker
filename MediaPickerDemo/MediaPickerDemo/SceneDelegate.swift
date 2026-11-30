@@ -13,10 +13,27 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        // Use this method to optionally configure and attach the UIWindow `window` to the provided UIWindowScene `scene`.
-        // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
-        // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
-        guard let _ = (scene as? UIWindowScene) else { return }
+        // storyboard 已经把首页装进 window，这里再包一层导航控制器，方便演示 push 的接法。
+        // 极少数情况下 window 还没建好，等下一个 runloop 再试一次。
+        if !wrapRootInNavigationController() {
+            DispatchQueue.main.async { [weak self] in
+                _ = self?.wrapRootInNavigationController()
+            }
+        }
+        _ = scene
+    }
+
+    /// 把 storyboard 给的首页塞进 UINavigationController，导航栏先藏起来（首页不需要）。
+    @discardableResult
+    private func wrapRootInNavigationController() -> Bool {
+        guard let window,
+              let root = window.rootViewController,
+              !(root is UINavigationController) else { return false }
+
+        let navigationController = UINavigationController(rootViewController: root)
+        navigationController.setNavigationBarHidden(true, animated: false)
+        window.rootViewController = navigationController
+        return true
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {

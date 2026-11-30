@@ -21,6 +21,7 @@
 | 预览内选择 | 顶栏圆圈选中/取消，与列表实时同步；已选缩略图条可点击跳转 |
 | 刷新 | 监听相册变化，0.3 秒防抖后自动刷新，预览页同步更新 |
 | 兜底 | 无相册权限时可退回系统 `PHPickerViewController` |
+| 接入方式 | 包导航栏 present、直接 present、push 到已有导航栈三种都支持，见「三种接入方式」 |
 
 ## 运行 Demo
 
@@ -111,11 +112,24 @@ picker.onCancel = {
     print("取消")
 }
 
-// 选择器用 navigationItem 放取消 / 筛选 / 排序按钮，所以外面包一层导航控制器
-let navigationController = UINavigationController(rootViewController: picker)
-navigationController.modalPresentationStyle = .fullScreen
-present(navigationController, animated: true)
+// 选择器三种接法都支持，任选一种 ↓
 ```
+
+### 三种接入方式
+
+| 接法 | 代码 | 顶部的取消 / 标题 / 排序 / 筛选 |
+| --- | --- | --- |
+| 包导航栏再 present（推荐） | `present(UINavigationController(rootViewController: picker), animated: true)` | 用系统导航栏 |
+| 直接 present | `present(picker, animated: true)` | 选择器自带一条顶部工具条，样式和导航栏一致 |
+| push 到已有导航栈 | `navigationController?.pushViewController(picker, animated: true)` | 用宿主导航栏 |
+
+三种方式都不用额外处理关闭：点「取消」或「完成」时，页面会自己判断该 `pop` 还是 `dismiss`。判断规则是「我不在栈底就 pop，在栈底（或根本没有导航栈）就 dismiss」。
+
+三个细节：
+
+- `init` 里把 `modalPresentationStyle` 设成了 `.fullScreen`，避免直接 present 时在 iOS 13+ 退化成带圆角的卡片；宿主想改成 `.pageSheet` 可以在 present 前覆盖。
+- 设了 `hidesBottomBarWhenPushed = true`，push 进带 tab bar 的容器时底部 tab bar 不会压住已选栏。
+- 宿主如果自己把导航栏 `setNavigationBarHidden(true)` 藏了，选择器也会自动切到自带工具条，不会出现「没有按钮可以点」的情况。
 
 `columnsPerRow` 的规则：
 
@@ -187,6 +201,7 @@ configuration.initialFilter = filter
 │   └── UI/
 │       ├── PWMediaPickerViewController.swift   主页面，串起整条流水线
 │       ├── PWMediaPickerCell.swift             网格单元格
+│       ├── PWMediaPickerTopBar.swift           没有导航栏时的自带顶部工具条
 │       ├── PWFilterViewController.swift        底部筛选面板
 │       ├── PWSelectionBarView.swift            底部已选栏
 │       ├── PWStatusOverlayView.swift           空状态 / 权限提示页

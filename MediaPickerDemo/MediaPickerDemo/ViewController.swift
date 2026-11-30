@@ -7,6 +7,7 @@ final class ViewController: UIViewController {
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let maxSelectionControl = UISegmentedControl(items: ["不限", "1 项", "5 项", "9 项"])
+    private let openModeControl = UISegmentedControl(items: ["导航栏 present", "直接 present", "push"])
     private let resultsTitleLabel = UILabel()
     private let resultsStack = UIStackView()
     private let emptyResultsLabel = UILabel()
@@ -18,6 +19,12 @@ final class ViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         setupViews()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // 首页自己有大标题，不需要导航栏；push 出去的选择器会自己把导航栏显示出来
+        navigationController?.setNavigationBarHidden(true, animated: animated)
     }
 
     // MARK: - 界面
@@ -59,6 +66,7 @@ final class ViewController: UIViewController {
         contentStack.addArrangedSubview(subtitleLabel)
         contentStack.addArrangedSubview(makeFeatureCard())
         contentStack.addArrangedSubview(makeMaxSelectionSection())
+        contentStack.addArrangedSubview(makeOpenModeSection())
         contentStack.addArrangedSubview(makeOpenButton())
         contentStack.addArrangedSubview(makeResultsSection())
 
@@ -128,6 +136,29 @@ final class ViewController: UIViewController {
         return stack
     }
 
+    private func makeOpenModeSection() -> UIView {
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 8
+
+        let label = UILabel()
+        label.text = "打开方式"
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.textColor = .secondaryLabel
+
+        let hint = UILabel()
+        hint.text = "三种接法都支持：包一层导航栏再 present、直接 present（选择器自己显示顶部工具条）、push 到已有导航栈。"
+        hint.font = .systemFont(ofSize: 12)
+        hint.textColor = .tertiaryLabel
+        hint.numberOfLines = 0
+
+        openModeControl.selectedSegmentIndex = 0
+        stack.addArrangedSubview(label)
+        stack.addArrangedSubview(openModeControl)
+        stack.addArrangedSubview(hint)
+        return stack
+    }
+
     private func makeOpenButton() -> UIButton {
         var configuration = UIButton.Configuration.filled()
         configuration.title = "打开媒体选择器"
@@ -172,10 +203,23 @@ final class ViewController: UIViewController {
             self?.renderResults(assets)
         }
 
-        // 选择器自己配置了导航栏按钮，所以外面要包一层 UINavigationController
-        let navigationController = UINavigationController(rootViewController: picker)
-        navigationController.modalPresentationStyle = .fullScreen
-        present(navigationController, animated: true)
+        switch openModeControl.selectedSegmentIndex {
+        case 1:
+            // 直接 present：不包导航栏，选择器会自己显示顶部工具条（取消 / 标题 / 排序 / 筛选）
+            present(picker, animated: true)
+
+        case 2:
+            // push：导航栏由宿主提供，右上角的筛选排序按钮走选择器自己的 navigationItem
+            guard let stack = navigationController else { return }
+            stack.setNavigationBarHidden(false, animated: true)
+            stack.pushViewController(picker, animated: true)
+
+        default:
+            // 最省心的接法：包一层导航栏再 present，导航栏负责取消和标题
+            let navigationController = UINavigationController(rootViewController: picker)
+            navigationController.modalPresentationStyle = .fullScreen
+            present(navigationController, animated: true)
+        }
     }
 
     // MARK: - 展示结果
